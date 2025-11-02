@@ -1,0 +1,258 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "MLB LED Scoreboard Configuration",
+  "description": "Configuration schema for MLB LED Scoreboard application",
+  "type": "object",
+  "required": ["teams", "display", "rotation", "hardware"],
+  "properties": {
+    "teams": {
+      "type": "object",
+      "properties": {
+        "preferred": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "maxItems": 10,
+          "description": "List of preferred team names"
+        },
+        "divisions": {
+          "type": "array", 
+          "items": {
+            "type": "string",
+            "enum": [
+              "AL East", "AL Central", "AL West",
+              "NL East", "NL Central", "NL West"
+            ]
+          },
+          "description": "List of preferred divisions"
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10,
+          "default": 2,
+          "description": "Priority multiplier for preferred teams"
+        }
+      },
+      "additionalProperties": false
+    },
+    "display": {
+      "type": "object",
+      "properties": {
+        "brightness": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 80,
+          "description": "Display brightness percentage"
+        },
+        "scroll_speed": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 7,
+          "default": 3,
+          "description": "Text scrolling speed"
+        },
+        "colors": {
+          "type": "object",
+          "properties": {
+            "primary": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$",
+              "default": "#FFFFFF",
+              "description": "Primary color in hex format"
+            },
+            "secondary": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$",
+              "default": "#00FF00",
+              "description": "Secondary color in hex format"
+            },
+            "text": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$",
+              "default": "#FFFFFF",
+              "description": "Text color in hex format"
+            },
+            "background": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$",
+              "default": "#000000",
+              "description": "Background color in hex format"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["primary", "secondary", "text", "background"]
+        },
+        "full_names": {
+          "type": "boolean",
+          "default": false,
+          "description": "Show full team names instead of abbreviations"
+        },
+        "time_format": {
+          "type": "string",
+          "enum": ["12h", "24h"],
+          "default": "12h",
+          "description": "Time format for display"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["brightness", "scroll_speed", "colors"]
+    },
+    "rotation": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable automatic game rotation"
+        },
+        "live_rate": {
+          "type": "number",
+          "minimum": 2.0,
+          "maximum": 300.0,
+          "default": 10.0,
+          "description": "Seconds between live game rotations"
+        },
+        "pregame_rate": {
+          "type": "number",
+          "minimum": 2.0,
+          "maximum": 300.0,
+          "default": 30.0,
+          "description": "Seconds between pregame rotations"
+        },
+        "final_rate": {
+          "type": "number",
+          "minimum": 2.0,
+          "maximum": 300.0,
+          "default": 60.0,
+          "description": "Seconds between final game rotations"
+        },
+        "only_preferred": {
+          "type": "boolean",
+          "default": false,
+          "description": "Show only preferred team games"
+        },
+        "only_live": {
+          "type": "boolean",
+          "default": false,
+          "description": "Show only live games"
+        }
+      },
+      "additionalProperties": false
+    },
+    "weather": {
+      "type": "object",
+      "properties": {
+        "api_key": {
+          "type": "string",
+          "description": "OpenWeatherMap API key"
+        },
+        "location": {
+          "type": "string",
+          "description": "Location in City,State,Country format"
+        },
+        "units": {
+          "type": "string",
+          "enum": ["imperial", "metric"],
+          "default": "imperial",
+          "description": "Temperature units"
+        },
+        "show_pregame": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show weather information in pregame display"
+        }
+      },
+      "additionalProperties": false
+    },
+    "news": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable news ticker display"
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^https?://"
+          },
+          "default": ["https://www.mlb.com/feeds/news/rss.xml"],
+          "description": "List of RSS news source URLs"
+        },
+        "team_news": {
+          "type": "boolean",
+          "default": true,
+          "description": "Include team-specific news"
+        },
+        "mlb_news": {
+          "type": "boolean",
+          "default": true,
+          "description": "Include general MLB news"
+        },
+        "countdowns": {
+          "type": "boolean",
+          "default": true,
+          "description": "Include event countdowns"
+        }
+      },
+      "additionalProperties": false
+    },
+    "hardware": {
+      "type": "object",
+      "properties": {
+        "matrix_width": {
+          "type": "integer",
+          "enum": [32, 64, 128],
+          "default": 64,
+          "description": "LED matrix width in pixels"
+        },
+        "matrix_height": {
+          "type": "integer",
+          "enum": [32, 64],
+          "default": 32,
+          "description": "LED matrix height in pixels"
+        },
+        "chains": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8,
+          "default": 1,
+          "description": "Number of chained LED panels"
+        },
+        "gpio_mapping": {
+          "type": "string",
+          "enum": ["regular", "adafruit-hat", "adafruit-hat-pwm", "compute-module"],
+          "default": "regular",
+          "description": "GPIO pin mapping configuration"
+        },
+        "pwm_bits": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 11,
+          "default": 11,
+          "description": "PWM bit depth for color accuracy"
+        },
+        "emulation": {
+          "type": "boolean",
+          "default": false,
+          "description": "Enable software emulation mode"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["matrix_width", "matrix_height"]
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Timestamp of last configuration update"
+    }
+  },
+  "additionalProperties": false
+}
