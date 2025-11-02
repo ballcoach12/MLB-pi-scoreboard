@@ -1,0 +1,898 @@
+openapi: 3.0.3
+info:
+  title: MLB LED Scoreboard Internal APIs
+  description: Internal service interfaces for the MLB LED Scoreboard system
+  version: 1.0.0
+  contact:
+    name: MLB LED Scoreboard
+    url: https://github.com/MLB-LED-Scoreboard/mlb-led-scoreboard
+
+servers:
+  - url: http://localhost:8080
+    description: Local development server (when API mode enabled)
+
+paths:
+  /api/v1/games:
+    get:
+      summary: Get current games
+      description: Retrieve current MLB games for display
+      parameters:
+        - name: date
+          in: query
+          description: Game date (YYYY-MM-DD format)
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: status
+          in: query
+          description: Filter by game status
+          required: false
+          schema:
+            type: string
+            enum: [Preview, Live, Final, Postponed, Cancelled]
+        - name: teams
+          in: query
+          description: Filter by team names (comma-separated)
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Game'
+        '400':
+          description: Invalid request parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/games/{gameId}:
+    get:
+      summary: Get specific game details
+      description: Retrieve detailed information for a specific game
+      parameters:
+        - name: gameId
+          in: path
+          required: true
+          schema:
+            type: string
+          description: MLB game ID
+      responses:
+        '200':
+          description: Game details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Game'
+        '404':
+          description: Game not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/standings:
+    get:
+      summary: Get division standings
+      description: Retrieve current MLB division standings
+      parameters:
+        - name: divisions
+          in: query
+          description: Division names (comma-separated)
+          required: false
+          schema:
+            type: string
+        - name: season
+          in: query
+          description: Season year
+          required: false
+          schema:
+            type: integer
+            default: 2025
+      responses:
+        '200':
+          description: Division standings
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Division'
+
+  /api/v1/weather:
+    get:
+      summary: Get weather information
+      description: Retrieve current weather conditions
+      parameters:
+        - name: location
+          in: query
+          description: Location (city,state,country)
+          required: true
+          schema:
+            type: string
+        - name: units
+          in: query
+          description: Temperature units
+          required: false
+          schema:
+            type: string
+            enum: [imperial, metric]
+            default: imperial
+      responses:
+        '200':
+          description: Weather information
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Weather'
+
+  /api/v1/news:
+    get:
+      summary: Get news headlines
+      description: Retrieve current news headlines
+      parameters:
+        - name: teams
+          in: query
+          description: Filter by team names (comma-separated)
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: Maximum number of items
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        '200':
+          description: News headlines
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/NewsItem'
+
+  /api/v1/config:
+    get:
+      summary: Get current configuration
+      description: Retrieve current display configuration
+      responses:
+        '200':
+          description: Current configuration
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisplayConfig'
+    
+    put:
+      summary: Update configuration
+      description: Update display configuration (triggers restart)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DisplayConfig'
+      responses:
+        '200':
+          description: Configuration updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Configuration updated, restarting application
+                  restart_time:
+                    type: string
+                    format: date-time
+        '400':
+          description: Invalid configuration
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+
+  /api/v1/display/status:
+    get:
+      summary: Get display hardware status
+      description: Retrieve current LED matrix hardware status
+      responses:
+        '200':
+          description: Display status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisplayStatus'
+
+  /api/v1/display/test:
+    post:
+      summary: Test display hardware
+      description: Run hardware test on LED matrix
+      responses:
+        '200':
+          description: Test completed successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  test_time:
+                    type: string
+                    format: date-time
+        '500':
+          description: Hardware test failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/health:
+    get:
+      summary: Health check
+      description: Check system health and component status
+      responses:
+        '200':
+          description: System healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+        '503':
+          description: System unhealthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+
+components:
+  schemas:
+    Game:
+      type: object
+      required:
+        - id
+        - date
+        - status
+        - home_team
+        - away_team
+        - score
+      properties:
+        id:
+          type: string
+          description: MLB game ID
+        date:
+          type: string
+          format: date-time
+          description: Game date and time
+        status:
+          type: string
+          enum: [Preview, Live, Final, Postponed, Cancelled, Suspended]
+          description: Current game status
+        inning:
+          type: integer
+          minimum: 1
+          description: Current inning
+        inning_half:
+          type: string
+          enum: [top, bottom]
+          description: Top or bottom of inning
+        home_team:
+          $ref: '#/components/schemas/Team'
+        away_team:
+          $ref: '#/components/schemas/Team'
+        score:
+          $ref: '#/components/schemas/Score'
+        at_bat:
+          $ref: '#/components/schemas/AtBat'
+        weather:
+          $ref: '#/components/schemas/Weather'
+        broadcast:
+          type: array
+          items:
+            type: string
+          description: Broadcast information
+        start_time:
+          type: string
+          format: date-time
+          description: Scheduled start time
+        last_updated:
+          type: string
+          format: date-time
+          description: Last data update time
+
+    Team:
+      type: object
+      required:
+        - id
+        - name
+        - abbreviation
+      properties:
+        id:
+          type: integer
+          description: MLB team ID
+        name:
+          type: string
+          description: Full team name
+        abbreviation:
+          type: string
+          minLength: 2
+          maxLength: 3
+          description: Team abbreviation
+        division:
+          type: string
+          description: Division name
+        league:
+          type: string
+          enum: [AL, NL]
+          description: American or National League
+        record:
+          $ref: '#/components/schemas/Record'
+        colors:
+          $ref: '#/components/schemas/TeamColors'
+        logo:
+          type: string
+          description: Logo file path
+        location:
+          type: string
+          description: Team location
+
+    Record:
+      type: object
+      required:
+        - wins
+        - losses
+        - win_percentage
+      properties:
+        wins:
+          type: integer
+          minimum: 0
+          description: Season wins
+        losses:
+          type: integer
+          minimum: 0
+          description: Season losses
+        win_percentage:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: Win percentage
+        games_back:
+          type: number
+          minimum: 0
+          description: Games behind division leader
+        streak:
+          type: string
+          description: Current streak (W3, L2, etc.)
+
+    TeamColors:
+      type: object
+      required:
+        - primary
+        - secondary
+      properties:
+        primary:
+          type: string
+          pattern: '^#[0-9A-Fa-f]{6}$'
+          description: Primary color hex code
+        secondary:
+          type: string
+          pattern: '^#[0-9A-Fa-f]{6}$'
+          description: Secondary color hex code
+        text:
+          type: string
+          pattern: '^#[0-9A-Fa-f]{6}$'
+          description: Text color hex code
+        background:
+          type: string
+          pattern: '^#[0-9A-Fa-f]{6}$'
+          description: Background color hex code
+
+    Score:
+      type: object
+      required:
+        - home
+        - away
+      properties:
+        home:
+          type: integer
+          minimum: 0
+          description: Home team score
+        away:
+          type: integer
+          minimum: 0
+          description: Away team score
+        innings:
+          type: array
+          items:
+            $ref: '#/components/schemas/InningScore'
+        hits:
+          $ref: '#/components/schemas/Hits'
+        errors:
+          $ref: '#/components/schemas/Errors'
+
+    InningScore:
+      type: object
+      required:
+        - inning
+        - home
+        - away
+      properties:
+        inning:
+          type: integer
+          minimum: 1
+        home:
+          type: integer
+          minimum: 0
+        away:
+          type: integer
+          minimum: 0
+
+    Hits:
+      type: object
+      required:
+        - home
+        - away
+      properties:
+        home:
+          type: integer
+          minimum: 0
+        away:
+          type: integer
+          minimum: 0
+
+    Errors:
+      type: object
+      required:
+        - home
+        - away
+      properties:
+        home:
+          type: integer
+          minimum: 0
+        away:
+          type: integer
+          minimum: 0
+
+    AtBat:
+      type: object
+      required:
+        - count
+        - outs
+        - bases
+      properties:
+        batter:
+          $ref: '#/components/schemas/Player'
+        pitcher:
+          $ref: '#/components/schemas/Player'
+        count:
+          $ref: '#/components/schemas/Count'
+        outs:
+          type: integer
+          minimum: 0
+          maximum: 2
+        bases:
+          $ref: '#/components/schemas/Bases'
+        last_pitch:
+          $ref: '#/components/schemas/Pitch'
+        last_play:
+          $ref: '#/components/schemas/Play'
+        pitch_count:
+          type: integer
+          minimum: 0
+
+    Player:
+      type: object
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        number:
+          type: string
+        position:
+          type: string
+        batting_avg:
+          type: number
+          minimum: 0
+          maximum: 1
+        era:
+          type: number
+          minimum: 0
+
+    Count:
+      type: object
+      required:
+        - balls
+        - strikes
+      properties:
+        balls:
+          type: integer
+          minimum: 0
+          maximum: 3
+        strikes:
+          type: integer
+          minimum: 0
+          maximum: 2
+
+    Bases:
+      type: object
+      required:
+        - first
+        - second
+        - third
+      properties:
+        first:
+          type: boolean
+        second:
+          type: boolean
+        third:
+          type: boolean
+
+    Pitch:
+      type: object
+      properties:
+        type:
+          type: string
+        speed:
+          type: number
+          minimum: 0
+        result:
+          type: string
+        description:
+          type: string
+
+    Play:
+      type: object
+      properties:
+        description:
+          type: string
+        result:
+          type: string
+        rbi:
+          type: integer
+          minimum: 0
+        runs_scored:
+          type: integer
+          minimum: 0
+
+    Weather:
+      type: object
+      required:
+        - location
+        - temperature
+        - condition
+      properties:
+        location:
+          type: string
+        temperature:
+          type: number
+        condition:
+          type: string
+        icon:
+          type: string
+        wind_speed:
+          type: number
+          minimum: 0
+        wind_direction:
+          type: integer
+          minimum: 0
+          maximum: 360
+        humidity:
+          type: integer
+          minimum: 0
+          maximum: 100
+        last_updated:
+          type: string
+          format: date-time
+
+    NewsItem:
+      type: object
+      required:
+        - title
+        - source
+        - published_at
+      properties:
+        title:
+          type: string
+          maxLength: 200
+        summary:
+          type: string
+        source:
+          type: string
+        url:
+          type: string
+          format: uri
+        team:
+          type: string
+        published_at:
+          type: string
+          format: date-time
+        category:
+          type: string
+
+    Division:
+      type: object
+      required:
+        - name
+        - teams
+      properties:
+        name:
+          type: string
+        teams:
+          type: array
+          items:
+            $ref: '#/components/schemas/Team'
+
+    DisplayConfig:
+      type: object
+      required:
+        - teams
+        - display
+        - rotation
+        - hardware
+      properties:
+        teams:
+          $ref: '#/components/schemas/TeamPrefs'
+        display:
+          $ref: '#/components/schemas/DisplayPrefs'
+        rotation:
+          $ref: '#/components/schemas/RotationPrefs'
+        weather:
+          $ref: '#/components/schemas/WeatherPrefs'
+        news:
+          $ref: '#/components/schemas/NewsPrefs'
+        hardware:
+          $ref: '#/components/schemas/HardwareConfig'
+        updated_at:
+          type: string
+          format: date-time
+
+    TeamPrefs:
+      type: object
+      properties:
+        preferred:
+          type: array
+          items:
+            type: string
+          maxItems: 10
+        divisions:
+          type: array
+          items:
+            type: string
+        priority:
+          type: integer
+          minimum: 1
+          maximum: 10
+          default: 2
+
+    DisplayPrefs:
+      type: object
+      properties:
+        brightness:
+          type: integer
+          minimum: 1
+          maximum: 100
+        scroll_speed:
+          type: integer
+          minimum: 1
+          maximum: 7
+        full_names:
+          type: boolean
+        time_format:
+          type: string
+          enum: [12h, 24h]
+
+    RotationPrefs:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        live_rate:
+          type: number
+          minimum: 2
+          maximum: 300
+        pregame_rate:
+          type: number
+          minimum: 2
+          maximum: 300
+        final_rate:
+          type: number
+          minimum: 2
+          maximum: 300
+        only_preferred:
+          type: boolean
+        only_live:
+          type: boolean
+
+    WeatherPrefs:
+      type: object
+      properties:
+        api_key:
+          type: string
+        location:
+          type: string
+        units:
+          type: string
+          enum: [imperial, metric]
+        show_pregame:
+          type: boolean
+
+    NewsPrefs:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        sources:
+          type: array
+          items:
+            type: string
+            format: uri
+        team_news:
+          type: boolean
+        mlb_news:
+          type: boolean
+        countdowns:
+          type: boolean
+
+    HardwareConfig:
+      type: object
+      required:
+        - matrix_width
+        - matrix_height
+      properties:
+        matrix_width:
+          type: integer
+          enum: [32, 64, 128]
+        matrix_height:
+          type: integer
+          enum: [32, 64]
+        chains:
+          type: integer
+          minimum: 1
+          maximum: 8
+        gpio_mapping:
+          type: string
+        pwm_bits:
+          type: integer
+          minimum: 1
+          maximum: 11
+        emulation:
+          type: boolean
+
+    DisplayStatus:
+      type: object
+      properties:
+        connected:
+          type: boolean
+        width:
+          type: integer
+        height:
+          type: integer
+        brightness:
+          type: integer
+        refresh_rate:
+          type: integer
+        emulation_mode:
+          type: boolean
+        last_test:
+          type: string
+          format: date-time
+
+    HealthStatus:
+      type: object
+      required:
+        - status
+        - components
+      properties:
+        status:
+          type: string
+          enum: [healthy, degraded, unhealthy]
+        components:
+          type: object
+          properties:
+            mlb_api:
+              $ref: '#/components/schemas/ComponentHealth'
+            weather_api:
+              $ref: '#/components/schemas/ComponentHealth'
+            display:
+              $ref: '#/components/schemas/ComponentHealth'
+            cache:
+              $ref: '#/components/schemas/ComponentHealth'
+        uptime:
+          type: integer
+          description: Uptime in seconds
+        last_restart:
+          type: string
+          format: date-time
+
+    ComponentHealth:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [healthy, degraded, unhealthy]
+        last_check:
+          type: string
+          format: date-time
+        error:
+          type: string
+        response_time:
+          type: number
+          description: Response time in milliseconds
+
+    Error:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        details:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+        source:
+          type: string
+        retryable:
+          type: boolean
+
+    ValidationError:
+      type: object
+      required:
+        - valid
+      properties:
+        valid:
+          type: boolean
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              value:
+                type: string
+              rule:
+                type: string
+              message:
+                type: string
+
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+      description: Optional API key for administrative operations
+
+security:
+  - ApiKeyAuth: []
+  - {}  # Allow unauthenticated access for read operations
