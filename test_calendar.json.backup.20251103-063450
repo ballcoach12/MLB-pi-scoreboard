@@ -1,0 +1,190 @@
+{
+  "version": "1.0",
+  "last_update": "2025-11-03T06:34:50.155975649-05:00",
+  "events": [
+    {
+      "id": "playoffs_start_2026",
+      "name": "2026 MLB Playoffs",
+      "description": "MLB Playoffs begin",
+      "date": "2026-10-03T00:00:00Z",
+      "type": "playoffs_start",
+      "priority": "high",
+      "category": "postseason",
+      "is_recurring": false
+    },
+    {
+      "id": "world_series_2026",
+      "name": "2026 World Series",
+      "description": "World Series begins",
+      "date": "2026-10-24T20:00:00Z",
+      "type": "world_series",
+      "priority": "high",
+      "category": "postseason",
+      "is_recurring": false
+    },
+    {
+      "id": "hall_of_fame_2026",
+      "name": "2026 Hall of Fame Induction",
+      "description": "Baseball Hall of Fame Induction Ceremony",
+      "date": "2026-07-21T13:30:00Z",
+      "type": "hall_of_fame",
+      "priority": "medium",
+      "category": "milestone",
+      "is_recurring": false
+    },
+    {
+      "id": "trade_deadline_2025",
+      "name": "2025 Trade Deadline",
+      "description": "MLB Trade Deadline",
+      "date": "2025-07-30T16:00:00Z",
+      "type": "trade_deadline",
+      "priority": "high",
+      "category": "transaction",
+      "is_recurring": false
+    },
+    {
+      "id": "hall_of_fame_2025",
+      "name": "2025 Hall of Fame Induction",
+      "description": "Baseball Hall of Fame Induction Ceremony",
+      "date": "2025-07-21T13:30:00Z",
+      "type": "hall_of_fame",
+      "priority": "medium",
+      "category": "milestone",
+      "is_recurring": false
+    },
+    {
+      "id": "trade_deadline_2026",
+      "name": "2026 Trade Deadline",
+      "description": "MLB Trade Deadline",
+      "date": "2026-07-30T16:00:00Z",
+      "type": "trade_deadline",
+      "priority": "high",
+      "category": "transaction",
+      "is_recurring": false
+    },
+    {
+      "id": "spring_training_2025",
+      "name": "2025 Spring Training",
+      "description": "MLB Spring Training begins",
+      "date": "2025-02-15T00:00:00Z",
+      "type": "spring_training",
+      "priority": "medium",
+      "category": "season",
+      "is_recurring": false
+    },
+    {
+      "id": "season_start_2025",
+      "name": "2025 MLB Season",
+      "description": "Regular season begins",
+      "date": "2025-03-28T00:00:00Z",
+      "type": "season_start",
+      "priority": "high",
+      "category": "season",
+      "is_recurring": false
+    },
+    {
+      "id": "playoffs_start_2025",
+      "name": "2025 MLB Playoffs",
+      "description": "MLB Playoffs begin",
+      "date": "2025-10-03T00:00:00Z",
+      "type": "playoffs_start",
+      "priority": "high",
+      "category": "postseason",
+      "is_recurring": false
+    },
+    {
+      "id": "world_series_2025",
+      "name": "2025 World Series",
+      "description": "World Series begins",
+      "date": "2025-10-24T20:00:00Z",
+      "type": "world_series",
+      "priority": "high",
+      "category": "postseason",
+      "is_recurring": false
+    },
+    {
+      "id": "test_today",
+      "name": "Test Today Event",
+      "description": "An event happening today",
+      "date": "2025-11-03T10:34:50.155133099-05:00",
+      "type": "game_start",
+      "priority": "medium",
+      "category": "game",
+      "is_recurring": false
+    },
+    {
+      "id": "spring_training_2026",
+      "name": "2026 Spring Training",
+      "description": "MLB Spring Training begins",
+      "date": "2026-02-15T00:00:00Z",
+      "type": "spring_training",
+      "priority": "medium",
+      "category": "season",
+      "is_recurring": false
+    },
+    {
+      "id": "season_start_2026",
+      "name": "2026 MLB Season",
+      "description": "Regular season begins",
+      "date": "2026-03-28T00:00:00Z",
+      "type": "season_start",
+      "priority": "high",
+      "category": "season",
+      "is_recurring": false
+    },
+    {
+      "id": "all_star_game_2026",
+      "name": "2026 All-Star Game",
+      "description": "MLB All-Star Game",
+      "date": "2026-07-16T20:00:00Z",
+      "type": "all_star_game",
+      "priority": "high",
+      "category": "season",
+      "is_recurring": false
+    },
+    {
+      "id": "season_end_2025",
+      "name": "2025 Regular Season End",
+      "description": "Regular season ends",
+      "date": "2025-10-01T00:00:00Z",
+      "type": "season_end",
+      "priority": "medium",
+      "category": "season",
+      "is_recurring": false
+    },
+    {
+      "id": "test_upcoming",
+      "name": "Test Upcoming Event",
+      "description": "A test event happening soon",
+      "date": "2025-11-06T06:34:50.155133099-05:00",
+      "type": "season_start",
+      "priority": "high",
+      "category": "season",
+      "is_recurring": false
+    },
+    {
+      "id": "season_end_2026",
+      "name": "2026 Regular Season End",
+      "description": "Regular season ends",
+      "date": "2026-10-01T00:00:00Z",
+      "type": "season_end",
+      "priority": "medium",
+      "category": "season",
+      "is_recurring": false
+    },
+    {
+      "id": "all_star_game_2025",
+      "name": "2025 All-Star Game",
+      "description": "MLB All-Star Game",
+      "date": "2025-07-16T20:00:00Z",
+      "type": "all_star_game",
+      "priority": "high",
+      "category": "season",
+      "is_recurring": false
+    }
+  ],
+  "metadata": {
+    "created_by": "MLB LED Scoreboard",
+    "timezone": "America/New_York"
+  }
+}

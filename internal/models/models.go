@@ -6,19 +6,20 @@ import (
 
 // Game represents a scheduled, live, or completed MLB game
 type Game struct {
-	ID          string     `json:"id"`
-	Date        time.Time  `json:"date"`
-	Status      GameStatus `json:"status"`
-	Inning      int        `json:"inning"`
-	InningHalf  string     `json:"inning_half"`
-	HomeTeam    Team       `json:"home_team"`
-	AwayTeam    Team       `json:"away_team"`
-	Score       Score      `json:"score"`
-	AtBat       AtBat      `json:"at_bat"`
-	Weather     *Weather   `json:"weather,omitempty"`
-	Broadcast   []string   `json:"broadcast"`
-	StartTime   time.Time  `json:"start_time"`
-	LastUpdated time.Time  `json:"last_updated"`
+	ID          string        `json:"id"`
+	Date        time.Time     `json:"date"`
+	Status      GameStatus    `json:"status"`
+	Inning      int           `json:"inning"`
+	InningHalf  string        `json:"inning_half"`
+	HomeTeam    Team          `json:"home_team"`
+	AwayTeam    Team          `json:"away_team"`
+	Score       Score         `json:"score"`
+	AtBat       AtBat         `json:"at_bat"`
+	Weather     *Weather      `json:"weather,omitempty"`
+	Broadcast   []string      `json:"broadcast"`
+	StartTime   time.Time     `json:"start_time"`
+	LastUpdated time.Time     `json:"last_updated"`
+	Postgame    *PostgameInfo `json:"postgame,omitempty"` // Postgame statistics and summary
 }
 
 // GameStatus represents the current state of a game
@@ -233,4 +234,89 @@ type Division struct {
 type TeamStanding struct {
 	Team   Team   `json:"team"`
 	Record Record `json:"record"`
+}
+
+// PostgameInfo represents postgame statistics and summary information
+type PostgameInfo struct {
+	FinalScore     FinalScore    `json:"final_score"`     // Final game score details
+	WinningPitcher *Player       `json:"winning_pitcher"` // Winning pitcher (W)
+	LosingPitcher  *Player       `json:"losing_pitcher"`  // Losing pitcher (L)
+	SavePitcher    *Player       `json:"save_pitcher"`    // Save pitcher (S) if applicable
+	HomeRuns       []HomeRun     `json:"home_runs"`       // Home runs hit during the game
+	GameSummary    GameSummary   `json:"game_summary"`    // Key game statistics and highlights
+	Duration       time.Duration `json:"duration"`        // Game duration
+	Attendance     int           `json:"attendance"`      // Stadium attendance
+	GameHighlights []string      `json:"game_highlights"` // Notable plays or events
+	PostgameNotes  string        `json:"postgame_notes"`  // Additional postgame information
+}
+
+// FinalScore represents the final score breakdown
+type FinalScore struct {
+	Home         int           `json:"home"`          // Home team final score
+	Away         int           `json:"away"`          // Away team final score
+	InningsTotal int           `json:"innings_total"` // Total innings played
+	ExtraInnings bool          `json:"extra_innings"` // Whether game went to extra innings
+	GameType     FinalGameType `json:"game_type"`     // Regular, playoff, etc.
+}
+
+// FinalGameType represents the type of completed game
+type FinalGameType string
+
+const (
+	FinalTypeRegular     FinalGameType = "regular"     // Regular season game
+	FinalTypePlayoffs    FinalGameType = "playoffs"    // Playoff game
+	FinalTypeWildCard    FinalGameType = "wildcard"    // Wild card game
+	FinalTypeWorldSeries FinalGameType = "worldseries" // World Series game
+	FinalTypeExhibition  FinalGameType = "exhibition"  // Exhibition/Spring Training
+)
+
+// HomeRun represents a home run hit during the game
+type HomeRun struct {
+	Player   Player  `json:"player"`    // Player who hit the home run
+	Team     string  `json:"team"`      // Team abbreviation
+	Inning   int     `json:"inning"`    // Inning when hit
+	RBI      int     `json:"rbi"`       // RBIs for this home run
+	Runners  int     `json:"runners"`   // Number of runners on base (solo, 2-run, etc.)
+	Distance int     `json:"distance"`  // Distance in feet (if available)
+	ExitVelo float64 `json:"exit_velo"` // Exit velocity in mph (if available)
+}
+
+// GameSummary represents key statistics and summary of the completed game
+type GameSummary struct {
+	TotalHits         Hits          `json:"total_hits"`         // Final hit totals
+	TotalErrors       Errors        `json:"total_errors"`       // Final error totals
+	LOB               LOB           `json:"lob"`                // Left on base
+	PitchCounts       PitchCounts   `json:"pitch_counts"`       // Total pitches thrown
+	TopPerformers     TopPerformers `json:"top_performers"`     // Game's top performers
+	KeyPlays          []string      `json:"key_plays"`          // Important plays of the game
+	WeatherConditions *Weather      `json:"weather_conditions"` // Game weather conditions
+	UmpireInfo        UmpireInfo    `json:"umpire_info"`        // Umpiring crew information
+}
+
+// LOB represents left on base statistics
+type LOB struct {
+	Home int `json:"home"` // Home team runners left on base
+	Away int `json:"away"` // Away team runners left on base
+}
+
+// PitchCounts represents total pitches thrown
+type PitchCounts struct {
+	Home int `json:"home"` // Home team total pitches
+	Away int `json:"away"` // Away team total pitches
+}
+
+// TopPerformers represents the game's standout players
+type TopPerformers struct {
+	HomeBatter  *Player `json:"home_batter"`  // Top home team batter
+	AwayBatter  *Player `json:"away_batter"`  // Top away team batter
+	HomePitcher *Player `json:"home_pitcher"` // Top home team pitcher
+	AwayPitcher *Player `json:"away_pitcher"` // Top away team pitcher
+}
+
+// UmpireInfo represents umpire crew information
+type UmpireInfo struct {
+	HomePlate  string `json:"home_plate"`  // Home plate umpire
+	FirstBase  string `json:"first_base"`  // First base umpire
+	SecondBase string `json:"second_base"` // Second base umpire
+	ThirdBase  string `json:"third_base"`  // Third base umpire
 }

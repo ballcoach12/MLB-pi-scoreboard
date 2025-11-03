@@ -14,11 +14,12 @@ type ContentRotationManager struct {
 	config  RotationConfig
 
 	// Content pools
-	liveGames []ContentItem
-	pregames  []ContentItem
-	standings []ContentItem
-	news      []ContentItem
-	weather   []ContentItem
+	liveGames  []ContentItem
+	pregames   []ContentItem
+	standings  []ContentItem
+	finalGames []ContentItem
+	news       []ContentItem
+	weather    []ContentItem
 
 	// Rotation state
 	rotationQueue []ContentItem
@@ -183,6 +184,12 @@ func (crm *ContentRotationManager) buildMixedRotation(ctx context.Context) {
 		totalContent += len(crm.standings)
 	}
 
+	// Priority 4: Final games/postgame (low priority for context)
+	if len(crm.finalGames) > 0 {
+		crm.addContentWithWeight(crm.finalGames, 1)
+		totalContent += len(crm.finalGames)
+	}
+
 	// Ensure minimum content
 	if totalContent < crm.service.config.Content.MinimumContent {
 		crm.addFallbackContent()
@@ -242,6 +249,8 @@ func (crm *ContentRotationManager) updateAllContentPools() {
 	if crm.service.config.Content.ShowStandings {
 		crm.updateStandings()
 	}
+	// Always update final games for postgame display
+	crm.updateFinalGames()
 }
 
 func (crm *ContentRotationManager) updateLiveGames() {
@@ -251,7 +260,7 @@ func (crm *ContentRotationManager) updateLiveGames() {
 		// Only include live/active games for live rotation
 		if game.Status == models.StatusLive {
 			item := ContentItem{
-				Type:       ContentLiveGame,
+				Type:       ContentGame,
 				Data:       game,
 				Priority:   crm.calculateGamePriority(game),
 				Duration:   crm.config.GameDisplayDuration,
@@ -269,6 +278,33 @@ func (crm *ContentRotationManager) updateLiveGames() {
 	}
 
 	crm.service.logger.Debug("Updated live games pool: %d items", len(crm.liveGames))
+}
+
+func (crm *ContentRotationManager) updateFinalGames() {
+	crm.finalGames = make([]ContentItem, 0)
+
+	for _, game := range crm.service.games {
+		// Include final games for postgame display
+		if game.Status == models.StatusFinal {
+			item := ContentItem{
+				Type:       ContentPostgame,
+				Data:       game,
+				Priority:   crm.calculateGamePriority(game),
+				Duration:   crm.config.GameDisplayDuration, // Use same duration as live games
+				IsFavorite: crm.isFavoriteGame(game),
+			}
+
+			// Apply preference multiplier for favorites
+			if item.IsFavorite {
+				item.Duration = time.Duration(float64(item.Duration) * crm.config.PreferredMultiplier)
+				item.Priority += 100 // Boost priority
+			}
+
+			crm.finalGames = append(crm.finalGames, item)
+		}
+	}
+
+	crm.service.logger.Debug("Updated final games pool: %d items", len(crm.finalGames))
 }
 
 func (crm *ContentRotationManager) updatePregames() {
@@ -461,7 +497,7 @@ func (crm *ContentRotationManager) hasFavoriteTeamInDivision(division models.Div
 
 func (crm *ContentRotationManager) getContentDescription(item *ContentItem) string {
 	switch item.Type {
-	case ContentLiveGame:
+	case ContentGame:
 		if game, ok := item.Data.(models.Game); ok {
 			return game.AwayTeam.Abbreviation + " @ " + game.HomeTeam.Abbreviation
 		}
@@ -490,7 +526,7 @@ func (crm *ContentRotationManager) GetRotationStats() ContentStats {
 
 	for _, item := range crm.rotationQueue {
 		switch item.Type {
-		case ContentLiveGame:
+		case ContentGame:
 			stats.LiveGames++
 		case ContentPregame:
 			stats.Pregames++

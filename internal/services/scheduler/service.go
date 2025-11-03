@@ -7,26 +7,32 @@ import (
 	"time"
 
 	"mlb-led-scoreboard/internal/display"
+	"mlb-led-scoreboard/internal/display/renderers"
 	"mlb-led-scoreboard/internal/models"
 	"mlb-led-scoreboard/internal/renderer"
 	"mlb-led-scoreboard/internal/renderer/pregame"
 	"mlb-led-scoreboard/internal/renderer/standings"
 	"mlb-led-scoreboard/internal/service/data"
 	"mlb-led-scoreboard/internal/service/preferences"
+	"mlb-led-scoreboard/internal/services/events"
 )
 
 // Service implements the SchedulerService interface for managing display rotation
 type Service struct {
 	// Core services
-	dataService    *data.Service
-	displayService *display.Service
-	prefEngine     *preferences.Engine
-	logger         Logger
+	dataService      *data.Service
+	displayService   *display.Service
+	prefEngine       *preferences.Engine
+	countdownService *events.CountdownService
+	logger           Logger
 
 	// Renderers
-	gameRenderer     *renderer.GameRenderer
-	pregameService   *pregame.Service
-	standingsService *standings.Service
+	gameRenderer      *renderer.GameRenderer
+	pregameService    *pregame.Service
+	standingsService  *standings.Service
+	countdownRenderer *renderers.CountdownRenderer
+	postgameRenderer  *renderers.PostgameRenderer
+	finalRenderer     *renderers.FinalRenderer
 
 	// Configuration
 	config SchedulerConfig
@@ -76,6 +82,7 @@ type RotationConfig struct {
 	GameDisplayDuration      time.Duration `json:"game_display_duration"`      // Time per live game
 	PregameDisplayDuration   time.Duration `json:"pregame_display_duration"`   // Time per pregame
 	StandingsDisplayDuration time.Duration `json:"standings_display_duration"` // Time for standings
+	CountdownDisplayDuration time.Duration `json:"countdown_display_duration"` // Time per countdown
 	TransitionDelay          time.Duration `json:"transition_delay"`           // Pause between content
 	CyclePause               time.Duration `json:"cycle_pause"`                // Pause between full cycles
 	MaxCycles                int           `json:"max_cycles"`                 // Max rotation cycles (-1 = unlimited)
@@ -98,6 +105,7 @@ type UpdateConfig struct {
 	StandingsInterval   time.Duration `json:"standings_interval"`    // Division standings updates
 	NewsInterval        time.Duration `json:"news_interval"`         // News updates
 	WeatherInterval     time.Duration `json:"weather_interval"`      // Weather updates
+	CountdownInterval   time.Duration `json:"countdown_interval"`    // Countdown updates
 	ConfigCheckInterval time.Duration `json:"config_check_interval"` // Configuration reload check
 }
 
@@ -108,6 +116,7 @@ type ContentConfig struct {
 	ShowStandings    bool `json:"show_standings"`     // Include standings
 	ShowNews         bool `json:"show_news"`          // Include news (future)
 	ShowWeather      bool `json:"show_weather"`       // Include weather (future)
+	ShowCountdown    bool `json:"show_countdown"`     // Include event countdowns
 	FavoriteOnlyMode bool `json:"favorite_only_mode"` // Show only favorite team content
 	MinimumContent   int  `json:"minimum_content"`    // Minimum content items to display
 }
@@ -122,6 +131,7 @@ const (
 	ModeStandingsOnly                    // Only division standings
 	ModeNewsOnly                         // Only news (future)
 	ModeWeatherOnly                      // Only weather (future)
+	ModeCountdownOnly                    // Only event countdowns
 	ModeMixed                            // Mixed content rotation
 	ModeFavoritesOnly                    // Only favorite team content
 )
@@ -152,9 +162,12 @@ type ContentItem struct {
 type ContentType int
 
 const (
-	ContentLiveGame ContentType = iota
+	ContentGame ContentType = iota
 	ContentPregame
 	ContentStandings
+	ContentEvent
+	ContentPostgame
+	ContentFinal
 	ContentNews
 	ContentWeather
 )
@@ -166,6 +179,7 @@ type ContentStats struct {
 	Standings int `json:"standings"`
 	News      int `json:"news"`
 	Weather   int `json:"weather"`
+	Countdown int `json:"countdown"`
 }
 
 // Logger interface for scheduler service
@@ -198,6 +212,7 @@ func DefaultSchedulerConfig() SchedulerConfig {
 			GameDisplayDuration:      15 * time.Second,
 			PregameDisplayDuration:   10 * time.Second,
 			StandingsDisplayDuration: 20 * time.Second,
+			CountdownDisplayDuration: 8 * time.Second,
 			TransitionDelay:          1 * time.Second,
 			CyclePause:               5 * time.Second,
 			MaxCycles:                -1, // Unlimited
@@ -216,6 +231,7 @@ func DefaultSchedulerConfig() SchedulerConfig {
 			StandingsInterval:   5 * time.Minute,
 			NewsInterval:        10 * time.Minute,
 			WeatherInterval:     15 * time.Minute,
+			CountdownInterval:   1 * time.Minute,
 			ConfigCheckInterval: 1 * time.Minute,
 		},
 		Content: ContentConfig{
@@ -224,6 +240,7 @@ func DefaultSchedulerConfig() SchedulerConfig {
 			ShowStandings:    true,
 			ShowNews:         false, // Future feature
 			ShowWeather:      false, // Future feature
+			ShowCountdown:    true,  // Event countdowns enabled
 			FavoriteOnlyMode: false,
 			MinimumContent:   1,
 		},
@@ -272,6 +289,20 @@ func NewService(
 		prefEngine,
 	)
 
+	// Initialize postgame renderers
+	postgameRenderer := renderers.NewPostgameRenderer(
+		displayService.GetDisplay(),
+		renderers.DefaultPostgameRenderConfig(),
+		logger,
+	)
+
+	finalRenderer := renderers.NewFinalRenderer(
+		displayService.GetDisplay(),
+		postgameRenderer,
+		renderers.DefaultFinalRenderConfig(),
+		logger,
+	)
+
 	service := &Service{
 		dataService:      dataService,
 		displayService:   displayService,
@@ -280,6 +311,8 @@ func NewService(
 		gameRenderer:     gameRenderer,
 		pregameService:   pregameService,
 		standingsService: standingsService,
+		postgameRenderer: postgameRenderer,
+		finalRenderer:    finalRenderer,
 		config:           config,
 		ctx:              ctx,
 		cancel:           cancel,
@@ -484,7 +517,7 @@ func (s *Service) GetCurrentGame() *models.Game {
 	s.mutex.RLock()
 	defer s.mutex.RUnlock()
 
-	if s.rotationState.CurrentContent.Type == ContentLiveGame {
+	if s.rotationState.CurrentContent.Type == ContentGame {
 		if game, ok := s.rotationState.CurrentContent.Data.(models.Game); ok {
 			return &game
 		}
@@ -500,7 +533,7 @@ func (s *Service) NextGame() *models.Game {
 
 	s.advanceRotation()
 
-	if s.rotationState.CurrentContent.Type == ContentLiveGame {
+	if s.rotationState.CurrentContent.Type == ContentGame {
 		if game, ok := s.rotationState.CurrentContent.Data.(models.Game); ok {
 			return &game
 		}
@@ -516,7 +549,7 @@ func (s *Service) PreviousGame() *models.Game {
 
 	s.reverseRotation()
 
-	if s.rotationState.CurrentContent.Type == ContentLiveGame {
+	if s.rotationState.CurrentContent.Type == ContentGame {
 		if game, ok := s.rotationState.CurrentContent.Data.(models.Game); ok {
 			return &game
 		}
@@ -827,12 +860,17 @@ func (s *Service) displayMixedContent() {
 	// Intelligent content selection based on time, preferences, and availability
 	// This is where the scheduler adds the most value - coordinating between different content types
 
-	hasLiveGames := len(s.games) > 0
+	// Separate games by status
+	liveGames := s.filterGamesByStatus(s.games, models.StatusLive)
+	finalGames := s.filterGamesByStatus(s.games, models.StatusFinal)
 	hasDivisions := len(s.divisions) > 0
 
-	if hasLiveGames {
+	if len(liveGames) > 0 {
 		// Prefer live games when available
-		s.displayGames()
+		s.displayLiveGames(liveGames)
+	} else if len(finalGames) > 0 {
+		// Show postgame information for final games
+		s.displayPostgameGames(finalGames)
 	} else if hasDivisions {
 		// Fall back to standings
 		s.displayStandings()
@@ -904,4 +942,71 @@ func (s *Service) filterFavoriteGames(games []models.Game) []models.Game {
 	}
 
 	return favoriteGames
+}
+
+// filterGamesByStatus filters games by their status
+func (s *Service) filterGamesByStatus(games []models.Game, status models.GameStatus) []models.Game {
+	var filtered []models.Game
+	for _, game := range games {
+		if game.Status == status {
+			filtered = append(filtered, game)
+		}
+	}
+	return filtered
+}
+
+// displayLiveGames displays live games using the game renderer
+func (s *Service) displayLiveGames(games []models.Game) {
+	if len(games) == 0 {
+		return
+	}
+
+	gameIndex := s.currentIndex % len(games)
+	game := games[gameIndex]
+
+	// Convert models.Game to renderer.Game for the game renderer
+	rendererGame := &renderer.Game{
+		ID:        0, // Will hash game ID string if needed
+		Status:    string(game.Status),
+		StartTime: &game.StartTime,
+		HomeTeam: renderer.Team{
+			Name:         game.HomeTeam.Name,
+			Abbreviation: game.HomeTeam.Abbreviation,
+		},
+		AwayTeam: renderer.Team{
+			Name:         game.AwayTeam.Name,
+			Abbreviation: game.AwayTeam.Abbreviation,
+		},
+		HomeScore: game.Score.Home,
+		AwayScore: game.Score.Away,
+		Inning:    game.Inning,
+		TopBottom: game.InningHalf,
+		Balls:     game.AtBat.Count.Balls,
+		Strikes:   game.AtBat.Count.Strikes,
+		Outs:      game.AtBat.Outs,
+	}
+
+	ctx := context.Background()
+	err := s.gameRenderer.RenderGame(ctx, rendererGame)
+	if err != nil {
+		s.logger.Error("Error rendering live game: %v", err)
+	}
+}
+
+// displayPostgameGames displays final games using the postgame renderer
+func (s *Service) displayPostgameGames(games []models.Game) {
+	if len(games) == 0 {
+		return
+	}
+
+	// Filter to only final games
+	finalGames := make([]models.Game, 0)
+	for _, game := range games {
+		if game.Status == models.StatusFinal {
+			finalGames = append(finalGames, game)
+		}
+	}
+
+	// Update the postgame renderer with final games
+	s.postgameRenderer.UpdateGames(finalGames)
 }
