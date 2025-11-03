@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+
+	"mlb-led-scoreboard/internal/assets/logos"
 )
 
 // Display represents a LED matrix display interface
@@ -115,6 +117,9 @@ type DisplayConfig struct {
 	Emulation     bool   `json:"emulation"`
 	EmulationFile string `json:"emulation_file"`
 	ConsoleOutput bool   `json:"console_output"`
+
+	// Team logo settings
+	LogoConfig logos.LogoConfig `json:"logo_config"`
 }
 
 // DefaultDisplayConfig returns default display configuration
@@ -135,6 +140,7 @@ func DefaultDisplayConfig() DisplayConfig {
 		Emulation:     true, // Enable emulation by default for development
 		EmulationFile: "display_output.png",
 		ConsoleOutput: false, // Set to true to output to terminal instead of PNG
+		LogoConfig:    logos.DefaultLogoConfig(),
 	}
 }
 

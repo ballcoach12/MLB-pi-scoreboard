@@ -115,12 +115,12 @@ func (d *EmulatedDisplay) Show() error {
 		// Convert canvas to pixel array
 		pixels := d.canvasToPixels()
 
-		// Render to console
+		// Render to console (logging is suppressed inside console renderer)
 		if err := d.consoleRenderer.RenderFrame(pixels); err != nil {
 			return fmt.Errorf("failed to render to console: %w", err)
 		}
 
-		d.logger.Debug("Display output rendered to console")
+		// Don't log debug messages when console is active
 		return nil
 	}
 

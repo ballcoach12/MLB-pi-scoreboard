@@ -1,8 +1,8 @@
-# Console Display Mode - Quick Start Guide
+# Console Display Mode with Team Logos - Quick Start Guide
 
 ## Overview
 
-Console Display Mode enables real-time LED matrix emulation directly in your terminal using Unicode block characters and ANSI colors. This provides immediate visual feedback during development without needing to open PNG files.
+Console Display Mode enables real-time LED matrix emulation directly in your terminal using Unicode block characters and ANSI colors, with configurable team logo display. This provides immediate visual feedback during development without needing to open PNG files, including visual team identification through ASCII art logos, colored abbreviations, or simple team names.
 
 ## Prerequisites
 
@@ -16,9 +16,25 @@ Console Display Mode enables real-time LED matrix emulation directly in your ter
 ### Enable Console Display
 
 ```bash
-# Run scoreboard with console display
+# Run scoreboard with console display (default: ASCII art logos)
 cd /root/CODE/MLB-pi-scoreboard
 go run ./cmd/scoreboard --console-display
+```
+
+### Team Logo Options
+
+```bash
+# ASCII art logos with team colors (default)
+go run ./cmd/scoreboard --console-display --logo-mode=ascii
+
+# Team abbreviations with team colors
+go run ./cmd/scoreboard --console-display --logo-mode=abbrev
+
+# No logos, team names only
+go run ./cmd/scoreboard --console-display --logo-mode=disabled
+
+# Disable colors in logos (monochrome pattern fallback)
+go run ./cmd/scoreboard --console-display --logo-no-color
 ```
 
 ### Verify Terminal Compatibility
@@ -41,14 +57,37 @@ go run ./cmd/scoreboard --console-display --demo-mode
 When working correctly, you'll see output like this in your terminal:
 
 ```
-MLB Scoreboard - Console Display Mode
+MLB Scoreboard - Console Display Mode with Team Logos
 Terminal: 120x30, Color: 24-bit, Unicode: Yes
-Display: 64x32 → 64x30 (clipped to fit)
+Display: 64x32 → 64x30 (clipped to fit), Logos: ASCII mode
 
 ████████████████████████████████████████████████████████████████
 ██████████████████████▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓██████████████████████████
 ██████████████████████▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓██████████████████████████
-[LED matrix content displayed with colored blocks]
+███████ ██  ██ ███ ██████████████ ██████  ██  ██ ███ ██████████
+███████ ██  ██ ███ ██████████████ ██████  ██  ██ ███ ██████████
+[LED matrix content with team logos displayed as colored ASCII art]
+```
+
+### Team Logo Examples
+
+**ASCII Art Mode (default)**:
+```
+Yankees (NYY):        Red Sox (BOS):
+██  ██ ████           ████   ███ ███
+███ ██ ████           ████   ███ ███  
+████ █ ████           ████   ███ ███
+██  ██ ████           ████   ███ ███
+```
+
+**Abbreviation Mode**:
+```
+[NYY] vs [BOS]    (with team colors)
+```
+
+**Disabled Mode**:
+```
+Yankees vs Red Sox
 ```
 
 ## Development Workflow
@@ -138,12 +177,27 @@ echo "█▓▒░"
 {
   "display": {
     "emulation": true,
-    "console_output": false
+    "console_output": false,
+    "logo_config": {
+      "mode": "ascii",
+      "max_width": 12,
+      "max_height": 8,
+      "use_color": true,
+      "force_mode": false
+    }
   }
 }
 ```
 
-**Note**: Command line `--console-display` flag overrides config file settings.
+**Note**: Command line flags override config file settings.
+
+### Logo Configuration Options
+
+- `mode`: `"ascii"`, `"abbrev"`, or `"disabled"`
+- `max_width`: Maximum logo width (1-20 characters)
+- `max_height`: Maximum logo height (1-10 characters)  
+- `use_color`: Enable team colors in logos
+- `force_mode`: Override automatic capability detection
 
 ## Performance Tips
 
@@ -184,12 +238,42 @@ func (d *YourDisplay) Show() error {
 }
 ```
 
+## Team Logo Features
+
+### Supported MLB Teams
+
+All 30 MLB teams supported with custom ASCII art patterns:
+- **American League**: NYY, BOS, TB, TOR, BAL, CWS, MIN, CLE, DET, KC, HOU, LAA, OAK, SEA, TEX
+- **National League**: ATL, NYM, PHI, MIA, WSN, CHC, MIL, STL, CIN, PIT, LAD, SD, SF, COL, ARI
+
+### Logo Customization
+
+```bash
+# Adjust logo size constraints  
+go run ./cmd/scoreboard --console-display --logo-max-width=8 --logo-max-height=6
+
+# Force specific mode (override terminal detection)
+go run ./cmd/scoreboard --console-display --logo-force-mode --logo-mode=ascii
+```
+
+### Terminal Compatibility
+
+**Logo Mode Fallback Chain**:
+1. **True Color Terminal**: Full ASCII art with exact team colors
+2. **256 Color Terminal**: ASCII art with approximate team colors  
+3. **16 Color Terminal**: Simplified ASCII art with basic colors
+4. **Monochrome Terminal**: Character intensity patterns (█▓▒░)
+5. **Limited Terminal**: Falls back to abbreviation mode
+6. **Incompatible Terminal**: Falls back to team names only
+
 ## Next Steps
 
-1. **Try it out**: Run `go run ./cmd/scoreboard --console-display --demo-mode`
-2. **Develop with it**: Use console display during development for immediate feedback
-3. **Test different terminals**: Verify compatibility across your development environments
-4. **Contribute**: Report any terminal compatibility issues or enhancement ideas
+1. **Try different logo modes**: Test `ascii`, `abbrev`, and `disabled` modes
+2. **Experiment with team colors**: See how your terminal handles different color modes
+3. **Test pregame display**: Run `go run ./cmd/pregame-demo --console-display` to see logos in pregame context
+4. **Develop with it**: Use console display during development for immediate visual feedback
+5. **Test different terminals**: Verify logo compatibility across your development environments
+6. **Contribute**: Report team logo rendering issues or suggest logo pattern improvements
 
 ## Support
 

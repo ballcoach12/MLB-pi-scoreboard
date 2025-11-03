@@ -74,12 +74,17 @@ Automated testing scripts and CI/CD pipelines need to validate display output wi
 - **FR-010**: System MUST clip LED matrix display to fit terminal dimensions when terminal is smaller than matrix size, showing the top-left portion
 - **FR-011**: System MUST skip intermediate display frames when updates occur faster than terminal refresh rate, showing only the most recent state
 - **FR-012**: System MUST detect output redirection and exit with error message when console display flag is used with redirected stdout
+- **FR-013**: System MUST provide configurable team logo display options: ASCII art using Unicode blocks in team colors (default), team abbreviations with color coding, or no logos
+- **FR-014**: Team logo ASCII art MUST use simplified pixel patterns that are recognizable and work within terminal character constraints
+- **FR-015**: Team logo display configuration MUST apply consistently across game mode, score reporting, and team news display
 
 ### Key Entities
 
 - **Command Line Arguments**: Flags and options that control application behavior, specifically the console display mode flag
 - **Terminal Display Buffer**: In-memory representation of the LED matrix content formatted for terminal output with ANSI codes
 - **Display Renderer**: Component responsible for converting LED matrix pixel data to terminal-compatible character and color sequences
+- **Team Logo Configuration**: User-configurable setting that controls how team logos are represented in console display (ASCII art, abbreviations, or disabled)
+- **Team Logo Assets**: Simplified pixel-art patterns for MLB teams designed for terminal display using Unicode block characters
 
 ## Success Criteria
 
@@ -109,6 +114,7 @@ Automated testing scripts and CI/CD pipelines need to validate display output wi
 - Q: How should colors be represented in monochrome terminals? → A: Use different Unicode characters for different colors (█▓▒░ etc.)
 - Q: How should the system handle rapid display updates that exceed terminal refresh capabilities? → A: Skip intermediate frames, only show latest state when ready to refresh
 - Q: How should console display mode behave when stdout is redirected? → A: Exit with error when output redirection is detected
+- Q: How should team logos be represented in the terminal-based LED matrix emulation? → A: User configurable options: ASCII art (default), team abbreviations with colors, or no logos, excluding Unicode symbols
 
 ## Dependencies
 

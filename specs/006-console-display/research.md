@@ -156,26 +156,147 @@ func main() {
 }
 ```
 
+### Task 6: Team Logo ASCII Art Pattern Design
+
+**Question**: How should MLB team logos be represented as ASCII art patterns in terminal display?
+
+**Decision**: Create simplified 8x8 to 12x8 pixel patterns using team-distinctive elements and colors  
+**Rationale**:
+- Size constraints of typical scoreboard layouts require compact logos
+- Focus on most recognizable team elements (colors, letter shapes, iconic symbols)
+- Use Unicode block characters (█▓▒░) with team colors for visual impact
+- Patterns must be readable at console display resolution
+
+**Alternatives considered**:
+- Full logo recreation - too complex for small terminal spaces
+- Single character/symbol per team - not visually distinctive enough
+- Text abbreviations only - defeats visual purpose of logos
+
+**Implementation approach**:
+```go
+type TeamLogoPattern struct {
+    Name     string
+    Pattern  [8][12]rune    // 8 rows, up to 12 columns
+    Colors   [8][12]string  // ANSI color codes for each character
+    Primary  color.RGBA     // Team primary color
+    Secondary color.RGBA    // Team secondary color
+}
+
+// Example: New York Yankees (simplified "NY" in team colors)
+var YankeesLogo = TeamLogoPattern{
+    Name: "Yankees",
+    Pattern: [8][12]rune{
+        {' ', '█', '█', ' ', ' ', '█', '█', '█', '█', '█', ' ', ' '},
+        {' ', '█', '█', '█', ' ', '█', '█', ' ', ' ', '█', '█', ' '},
+        {' ', '█', '█', '█', '█', '█', '█', ' ', ' ', '█', '█', ' '},
+        // ... additional rows
+    },
+    Primary: color.RGBA{R: 19, G: 39, B: 79, A: 255}, // Navy blue
+    Secondary: color.RGBA{R: 196, G: 206, B: 211, A: 255}, // Gray
+}
+```
+
+### Task 7: Team Color Mapping Strategy
+
+**Question**: How should MLB team colors be accurately represented in different terminal color modes?
+
+**Decision**: Create hierarchical color mapping with terminal capability detection  
+**Rationale**:
+- True color (24-bit) for modern terminals provides exact team colors
+- 256-color palette fallback for intermediate terminals
+- 16-color basic ANSI fallback for older terminals  
+- Monochrome patterns using intensity characters (█▓▒░) for black/white terminals
+
+**Alternatives considered**:
+- Single color mode only - limits terminal compatibility
+- Approximate colors without fallbacks - poor experience on limited terminals
+- No team-specific colors - reduces logo distinctiveness
+
+**Implementation approach**:
+```go
+type TeamColorScheme struct {
+    TeamID      string
+    TrueColor   [2]color.RGBA  // Primary, secondary
+    Color256    [2]uint8       // 256-color palette indices
+    Color16     [2]uint8       // Basic ANSI color codes
+    Monochrome  [2]rune        // Characters for mono terminals
+}
+
+func (tcs TeamColorScheme) GetANSI(colorMode ColorSupport) string {
+    switch colorMode {
+    case TrueColor:
+        return fmt.Sprintf("\033[38;2;%d;%d;%dm", tcs.TrueColor[0].R, tcs.TrueColor[0].G, tcs.TrueColor[0].B)
+    case Color256:
+        return fmt.Sprintf("\033[38;5;%dm", tcs.Color256[0])
+    case Color16:
+        return fmt.Sprintf("\033[3%dm", tcs.Color16[0])
+    default:
+        return "" // Monochrome uses character patterns
+    }
+}
+```
+
+### Task 8: Logo Display Mode Configuration
+
+**Question**: How should users configure logo display preferences (ASCII art, abbreviations, disabled)?
+
+**Decision**: Extend DisplayConfig with LogoConfig struct and command-line flag support  
+**Rationale**:
+- Integrates with existing configuration system
+- Supports runtime switching via flags
+- Maintains per-mode configuration (game, pregame, news)
+- Provides sensible defaults with user override capability
+
+**Alternatives considered**:
+- Separate configuration file - adds complexity
+- Environment variables only - less discoverable
+- Hardcoded modes - no user flexibility
+
+**Implementation approach**:
+```go
+type LogoDisplayMode int
+
+const (
+    LogoASCII LogoDisplayMode = iota  // Default: ASCII art patterns
+    LogoAbbrev                        // Team abbreviations with colors  
+    LogoDisabled                      // No logos, team names only
+)
+
+type LogoConfig struct {
+    Mode       LogoDisplayMode
+    MaxWidth   int  // Maximum logo width in characters
+    MaxHeight  int  // Maximum logo height in characters
+    UseColor   bool // Enable team colors in logos
+}
+
+// Command line flag
+var logoMode = flag.String("logo-mode", "ascii", "Logo display mode: ascii, abbrev, disabled")
+```
+
 ## Technology Integration Summary
 
 **Key Dependencies Added**:
 - `golang.org/x/term` - Terminal capability detection
 - Standard library `flag` package - Command line parsing (already in use)
 - Standard library `fmt` package - ANSI sequence generation
+- `image/color` package - Team color management
 
 **Performance Considerations**:
 - Frame skipping at ~30 FPS to prevent terminal lag
 - Diff-based updates to minimize terminal writes  
 - Color code caching for frequently used colors
+- Pre-rendered logo patterns to avoid runtime generation
 - Cursor positioning instead of screen clearing
 
 **Cross-Platform Compatibility**:
 - Works with Windows Terminal, Linux terminals, macOS Terminal
 - Graceful degradation for terminals without color support
 - Unicode character fallbacks for limited font support
+- Team logo fallback chain: ASCII art → abbreviations → names
 
 **Integration Points**:
-- Extends existing DisplayConfig struct
-- Modifies EmulatedDisplay.Show() method
+- Extends existing DisplayConfig struct with LogoConfig
+- Modifies EmulatedDisplay.Show() method for logo rendering
 - Integrates with command line parsing in main.go
-- Compatible with all existing scoreboard modes
+- Compatible with all existing scoreboard modes (game, pregame, news)
+- Adds team logo assets and color mapping system

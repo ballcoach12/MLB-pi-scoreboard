@@ -7,7 +7,7 @@
 
 ## Summary
 
-Add `--console-display` command line flag to enable real-time LED matrix emulation directly in terminal using Unicode block characters and ANSI color codes. This provides immediate visual feedback during development without requiring PNG file generation or external image viewers. The implementation must integrate seamlessly with existing display system, handle terminal capability detection, and support all current scoreboard modes while maintaining performance parity with PNG emulation.
+Add `--console-display` command line flag to enable real-time LED matrix emulation directly in terminal using Unicode block characters and ANSI color codes, with configurable team logo display options. This provides immediate visual feedback during development without requiring PNG file generation or external image viewers. Team logos can be displayed as ASCII art patterns (default), team abbreviations with color coding, or disabled entirely. The implementation must integrate seamlessly with existing display system, handle terminal capability detection, and support all current scoreboard modes while maintaining performance parity with PNG emulation.
 
 ## Technical Context
 
@@ -19,7 +19,7 @@ Add `--console-display` command line flag to enable real-time LED matrix emulati
 **Project Type**: Single project - extension to existing MLB scoreboard system  
 **Performance Goals**: <100ms display update latency, <1s startup time, frame skip capability for high-frequency updates  
 **Constraints**: Must not break existing PNG emulation, must work with all current scoreboard modes, terminal size adaptability required  
-**Scale/Scope**: Single developer tool feature, ~64x32 LED matrix typical size, supports standard terminal environments
+**Scale/Scope**: Single developer tool feature, ~64x32 LED matrix typical size, supports standard terminal environments, 30 MLB teams with logo assets
 
 ## Constitution Check
 
@@ -64,20 +64,33 @@ cmd/scoreboard/                    # Main application entry point
 └── main.go                       # Add --console-display flag parsing
 
 internal/display/                 # Existing display system
-├── display.go                    # Extend DisplayConfig with ConsoleOutput field
+├── display.go                    # Extend DisplayConfig with ConsoleOutput and logo fields
 ├── emulated.go                   # Modify EmulatedDisplay.Show() for console mode
-├── console.go                    # NEW: Console-specific rendering logic
-└── terminal/                     # NEW: Terminal capability detection
-    ├── capabilities.go           # Terminal feature detection (color, size, etc.)
-    ├── renderer.go              # ANSI code generation and Unicode character mapping
-    └── buffer.go                # Terminal-optimized display buffer management
+├── console.go                    # Console-specific rendering logic (existing)
+└── terminal/                     # Terminal capability detection
+    ├── capabilities.go           # Terminal feature detection (existing)
+    ├── renderer.go              # ANSI code generation and Unicode character mapping (existing)
+    ├── buffer.go                # Terminal-optimized display buffer management (existing)
+    └── logos.go                 # NEW: Team logo rendering and ASCII art patterns
+
+internal/assets/                  # NEW: Team logo assets
+├── logos/                       # Team logo definitions
+│   ├── ascii_patterns.go        # ASCII art patterns for all MLB teams
+│   ├── team_colors.go           # Team color mappings for console display
+│   └── logo_config.go           # Logo display configuration types
+└── teams/                       # NEW: Team metadata
+    └── metadata.go              # Team information (names, abbreviations, colors)
 
 tests/
 ├── display/
-│   ├── console_test.go          # NEW: Console display mode tests
-│   └── terminal_test.go         # NEW: Terminal capability tests
+│   ├── console_test.go          # Console display mode tests (existing)
+│   ├── terminal_test.go         # Terminal capability tests (existing)
+│   └── logos_test.go            # NEW: Team logo rendering tests
+├── assets/
+│   └── logos_test.go            # NEW: Logo asset validation tests
 └── integration/
-    └── console_integration_test.go  # NEW: End-to-end console display tests
+    ├── console_integration_test.go  # End-to-end console display tests (existing)
+    └── team_logos_integration_test.go  # NEW: Logo display integration tests
 ```
 
 **Structure Decision**: Extending existing display system rather than creating separate module. This ensures seamless integration with current EmulatedDisplay architecture while adding console-specific functionality in focused sub-package for terminal operations.

@@ -6,6 +6,72 @@
 
 ## Core Entities
 
+### TeamLogo
+
+Represents ASCII art pattern and colors for a specific MLB team.
+
+**Purpose**: Encapsulates team logo visual representation optimized for terminal display.
+
+**Fields**:
+- `TeamID` (string) - Official 3-character MLB team code (e.g., "NYY", "BOS")
+- `Name` (string) - Full team name for display
+- `Pattern` ([8][12]rune) - 8x12 Unicode character grid for logo display
+- `ColorCodes` ([8][12]string) - ANSI color codes corresponding to each pattern character
+- `PrimaryColor` (color.RGBA) - Team primary color for terminal rendering
+- `SecondaryColor` (color.RGBA) - Team secondary color for accents
+- `Abbreviation` (string) - 2-4 character short code for abbreviation mode
+
+**Validation Rules**:
+- TeamID must be valid MLB team code (30 total teams)
+- Pattern dimensions fixed at 8 rows × 12 columns maximum
+- All pattern positions must have corresponding color codes
+- Colors must be valid RGBA values (0-255 per channel)
+- Abbreviation must be 2-4 characters, unique across teams
+
+**State Transitions**: Immutable after loading - embedded at compile time
+
+### LogoConfig
+
+User configuration for team logo display preferences.
+
+**Purpose**: Controls how team logos are rendered in console display mode.
+
+**Fields**:
+- `Mode` (LogoDisplayMode) - How logos should be displayed (ASCII, ABBREV, DISABLED)
+- `MaxWidth` (int) - Maximum logo width in characters (default: 12)
+- `MaxHeight` (int) - Maximum logo height in characters (default: 8)  
+- `UseColor` (bool) - Enable team colors in logo display (default: true)
+- `ForceMode` (bool) - Override automatic capability detection (default: false)
+
+**Validation Rules**:
+- MaxWidth must be 1-20 characters
+- MaxHeight must be 1-10 characters
+- Mode must be valid LogoDisplayMode value
+- UseColor ignored when terminal doesn't support colors
+
+**State Transitions**: Mutable - can be changed via config file or CLI flags
+
+### TeamColorScheme
+
+Multi-mode color representation for terminal compatibility.
+
+**Purpose**: Provides team color mappings across different terminal color capabilities.
+
+**Fields**:
+- `TeamID` (string) - Team identifier matching TeamLogo.TeamID
+- `TrueColor` ([2]color.RGBA) - Primary and secondary colors in full RGB
+- `Color256` ([2]uint8) - 256-color palette indices (0-255)
+- `Color16` ([2]uint8) - Basic ANSI color codes (0-15)  
+- `MonochromePattern` ([2]rune) - Character patterns for monochrome terminals
+
+**Validation Rules**:
+- TeamID must match existing TeamLogo entry
+- Color256 values must be 0-255 (valid 256-color indices)
+- Color16 values must be 0-15 (valid ANSI basic colors)
+- MonochromePattern characters must be Unicode block variants
+
+**Relationships**: One-to-one mapping with TeamLogo entities
+
 ### TerminalCapabilities
 
 Represents detected terminal features and limitations.
@@ -38,6 +104,8 @@ Represents a single terminal character cell with color information.
 - `FgColor` (string) - ANSI foreground color code
 - `BgColor` (string) - ANSI background color code (typically empty for LED matrix)
 - `IsDirty` (bool) - Whether cell has changed since last render
+- `IsLogo` (bool) - True if cell is part of team logo display
+- `LogoTeamID` (string) - Team identifier for logo cells (optional)
 
 **Validation Rules**:
 - Char must be valid Unicode character
@@ -100,7 +168,13 @@ Converts LED matrix pixel data to terminal-compatible output.
 ConsoleRenderer
 ├── Contains: TerminalCapabilities (1:1)
 ├── Contains: FrameBuffer (1:1)
-└── Uses: ColorCache (1:many ANSICell generation)
+├── Contains: LogoConfig (1:1)
+├── Uses: ColorCache (1:many ANSICell generation)
+└── Uses: TeamLogos (1:many for rendering)
+
+TeamLogo
+├── Contains: TeamColorScheme (1:1)
+└── Referenced by: ANSICell.LogoTeamID (many:1)
 
 FrameBuffer  
 ├── Contains: Current [][]ANSICell (1:many)
@@ -108,7 +182,11 @@ FrameBuffer
 └── Manages: Change detection and updates
 
 ANSICell
-└── Represents: Single terminal position with character and color
+├── Represents: Single terminal position with character and color
+└── May reference: TeamLogo via LogoTeamID (optional many:1)
+
+LogoConfig
+└── Controls: Logo display behavior across all team logos
 ```
 
 ## Integration with Existing System
@@ -120,8 +198,28 @@ ANSICell
 type DisplayConfig struct {
     // ... existing fields ...
     ConsoleOutput bool `json:"console_output"`
+    LogoConfig    LogoConfig `json:"logo_config"`
 }
 ```
+
+### LogoDisplayMode Enum
+
+**Purpose**: Defines available logo display modes
+
+**Values**:
+- `LogoASCII` (0) - Full ASCII art patterns with team colors (default)
+- `LogoAbbrev` (1) - Team abbreviations with color coding  
+- `LogoDisabled` (2) - No logos, show team names only
+
+### ColorSupport Enum  
+
+**Purpose**: Categorizes terminal color capabilities for logo rendering
+
+**Values**:
+- `Monochrome` (0) - No color support, use character intensity patterns
+- `Color16` (1) - Basic 16 ANSI colors
+- `Color256` (2) - Extended 256-color palette  
+- `TrueColor` (3) - Full 24-bit RGB color support
 
 ### EmulatedDisplay Extensions  
 

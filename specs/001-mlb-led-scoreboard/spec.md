@@ -20,6 +20,7 @@
 - Q: Go Concurrency Pattern for Updates - Which pattern should be used for managing concurrent data updates? → A: Goroutines with channels and context for coordination
 - Q: Go Font and Image Processing Libraries - Which approach should be used for graphics rendering on LED displays? → A: Use freetype-go with imaging library for graphics processing
 - Q: MLB Data Source Fallback Strategy - How should the system handle MLB data source failures? → A: Primary MLB REST API with fallback to RSS feeds from reference implementation
+- Q: Team Logo Display Options - How should team logos be represented across different display modes (console, LED matrix)? → A: User configurable options: ASCII art (default), team abbreviations with colors, or no logos, excluding Unicode symbols
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -33,9 +34,12 @@ A baseball fan wants to see live game information on their LED display during ac
 
 **Acceptance Scenarios**:
 
-1. **Given** a live MLB game is in progress, **When** the user views the display, **Then** current scores, inning, and at-bat status are visible and accurate
-2. **Given** a score changes during a live game, **When** the update occurs, **Then** the display reflects the new score within 10 seconds
-3. **Given** multiple live games are available, **When** the system rotates between games, **Then** each game's information is displayed for the configured duration
+1. **Given** a live MLB game is in progress, **When** the user views the display, **Then** current scores, inning, and at-bat status are visible and accurate with team logos displayed according to configured mode
+2. **Given** a score changes during a live game, **When** the update occurs, **Then** the display reflects the new score within 10 seconds while maintaining team logo visibility
+3. **Given** multiple live games are available, **When** the system rotates between games, **Then** each game's information is displayed for the configured duration with distinctive team logos for easy identification
+4. **Given** team logo display is configured to ASCII art mode, **When** games are displayed, **Then** recognizable team logo patterns appear using team colors
+5. **Given** team logo display is configured to abbreviation mode, **When** games are displayed, **Then** team abbreviations appear with official team colors
+6. **Given** team logo display is disabled, **When** games are displayed, **Then** full team names appear without logo graphics
 
 ---
 
@@ -162,11 +166,18 @@ A user wants to customize display colors, fonts, rotation timing, and layout pre
 - **FR-029**: System MUST use goroutines with channels and context package for coordinating concurrent data updates from multiple sources
 - **FR-030**: System MUST use freetype-go with imaging library for font rendering and image processing on LED displays
 - **FR-031**: System MUST use MLB REST API as primary data source with automatic fallback to RSS feeds from reference implementation when primary source is unavailable
+- **FR-032**: System MUST provide configurable team logo display options: ASCII art using Unicode blocks in team colors (default), team abbreviations with color coding, or no logos
+- **FR-033**: Team logo ASCII art MUST use simplified pixel patterns that are recognizable and work within display constraints (LED matrix and console terminal)
+- **FR-034**: Team logo display configuration MUST apply consistently across all display modes including game mode, pregame information, and team news
+- **FR-035**: System MUST support all 30 MLB teams with distinctive logo representations optimized for small display areas
+- **FR-036**: Team logos MUST gracefully degrade based on display capabilities: full color on capable displays, monochrome patterns on limited displays, fallback to abbreviations when logos cannot render properly
 
 ### Key Entities
 
 - **Game**: Live or scheduled baseball game with teams, scores, inning status, at-bat information, start time, and game state
-- **Team**: MLB team with name, abbreviation, record, division, colors, and current season statistics
+- **Team**: MLB team with name, abbreviation, record, division, colors, current season statistics, and logo display assets
+- **Team Logo Configuration**: User-configurable setting that controls how team logos are represented across all display modes (ASCII art, abbreviations, or disabled)
+- **Team Logo Assets**: Simplified pixel-art patterns for all 30 MLB teams designed for small display areas using color schemes and distinctive visual elements
 - **Display Configuration**: User preferences for teams, divisions, colors, timing, brightness, and layout customization
 - **Weather Information**: Current conditions for game locations and user location including temperature, conditions, and forecast
 - **News Item**: Baseball news headline with source, timestamp, team association, and content for scrolling display
@@ -186,3 +197,6 @@ A user wants to customize display colors, fonts, rotation timing, and layout pre
 - **SC-008**: Text scrolling speed remains consistent and readable across all display modes and matrix sizes
 - **SC-009**: System startup completes within 60 seconds from power-on to first content display
 - **SC-010**: Configuration changes take effect within 60 seconds via automatic application restart
+- **SC-011**: Team logos are clearly distinguishable and recognizable within available display space (8x12 pixels typical) in at least 90% of user testing scenarios
+- **SC-012**: Logo display modes (ASCII art, abbreviation, disabled) switch seamlessly without affecting other display functionality
+- **SC-013**: Team logo colors accurately represent official team color schemes within display color capabilities

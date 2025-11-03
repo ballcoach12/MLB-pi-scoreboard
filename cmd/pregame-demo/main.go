@@ -1,14 +1,19 @@
 package main
 
 import (
+	"flag"
 	"fmt"
 	"log"
+	"os"
 	"time"
 
+	"mlb-led-scoreboard/internal/assets/logos"
 	"mlb-led-scoreboard/internal/display"
 	"mlb-led-scoreboard/internal/models"
 	"mlb-led-scoreboard/internal/renderer/pregame"
 	"mlb-led-scoreboard/internal/service/preferences"
+
+	"golang.org/x/term"
 )
 
 // SimpleLogger implements the pregame.Logger interface
@@ -30,9 +35,32 @@ func (l *SimpleLogger) Error(format string, args ...interface{}) {
 	log.Printf("[ERROR] "+format, args...)
 }
 
+// parseLogoMode converts string to LogoDisplayMode
+func parseLogoMode(mode string) (logos.LogoDisplayMode, error) {
+	return logos.ParseLogoDisplayMode(mode)
+}
+
 func main() {
+	// Parse command line flags
+	var consoleDisplay = flag.Bool("console-display", false, "Enable console LED matrix display in terminal")
+	var logoMode = flag.String("logo-mode", "ascii", "Team logo display mode: ascii, abbrev, or disabled")
+	flag.Parse()
+
+	// Validate console display requirements
+	if *consoleDisplay {
+		if !term.IsTerminal(int(os.Stdout.Fd())) {
+			fmt.Fprintf(os.Stderr, "Error: console display requires interactive terminal\n")
+			fmt.Fprintf(os.Stderr, "Output appears to be redirected. Run without redirection:\n")
+			fmt.Fprintf(os.Stderr, "  ./pregame-demo --console-display\n")
+			os.Exit(1)
+		}
+	}
+
 	fmt.Println("MLB LED Scoreboard - Pregame Information Display Demo")
 	fmt.Println("====================================================")
+	if *consoleDisplay {
+		fmt.Println("Console display mode enabled - LED matrix will be displayed in terminal")
+	}
 
 	logger := &SimpleLogger{}
 
@@ -42,6 +70,23 @@ func main() {
 	displayConfig.Height = 32
 	displayConfig.Emulation = true
 	displayConfig.EmulationFile = "pregame-display.png"
+	displayConfig.ConsoleOutput = *consoleDisplay // Enable console display if flag is set
+
+	// Configure team logo settings
+	if logoMode != nil {
+		if logoDisplayMode, err := parseLogoMode(*logoMode); err != nil {
+			log.Fatalf("Invalid logo mode '%s': %v", *logoMode, err)
+		} else {
+			displayConfig.LogoConfig.Mode = logoDisplayMode
+		}
+	}
+
+	// Override emulation settings when console display is enabled
+	if *consoleDisplay {
+		displayConfig.Emulation = true
+		fmt.Println("Console display enabled - forcing emulation mode")
+		fmt.Println("Logging output will be suppressed during display rendering...")
+	}
 
 	// Create display service
 	displayService, err := display.NewService(displayConfig, logger)
@@ -198,6 +243,28 @@ func main() {
 	}
 	time.Sleep(2 * time.Second)
 
+	// Demo 6: Team Logo Preview (Console Display Only)
+	if *consoleDisplay {
+		fmt.Println("\n🏟️ Demo 6: Team Logo Preview")
+		fmt.Println("-----------------------------")
+
+		fmt.Printf("Displaying team logos in %s mode...\n", *logoMode)
+
+		// For now, just show the logo configuration that would be used
+		fmt.Printf("Logo Configuration:\n")
+		fmt.Printf("  Mode: %s\n", displayConfig.LogoConfig.Mode)
+		fmt.Printf("  Max Width: %d characters\n", displayConfig.LogoConfig.MaxWidth)
+		fmt.Printf("  Max Height: %d characters\n", displayConfig.LogoConfig.MaxHeight)
+		fmt.Printf("  Use Color: %t\n", displayConfig.LogoConfig.UseColor)
+
+		// List supported teams
+		supportedTeams := []string{"NYY", "BOS", "LAD", "SF", "CHC"}
+		fmt.Printf("  Supported Teams: %v\n", supportedTeams)
+
+		fmt.Println("✅ Team logo configuration displayed")
+		fmt.Println("   (Full logo rendering will be integrated with scoreboard displays)")
+	}
+
 	fmt.Println("\n✅ Pregame Information Display Demo Complete!")
 	fmt.Println("\nFeatures Demonstrated:")
 	fmt.Println("• Pregame game information rendering (start times, teams, records)")
@@ -209,6 +276,9 @@ func main() {
 	fmt.Println("• Time window filtering for relevant pregame content")
 	fmt.Println("• Service status monitoring and control")
 	fmt.Println("• Integration with team preference system")
+	if *consoleDisplay {
+		fmt.Printf("• Team logo display in %s mode\n", *logoMode)
+	}
 
 	fmt.Printf("\n📁 Display output saved to: %s\n", displayConfig.EmulationFile)
 }

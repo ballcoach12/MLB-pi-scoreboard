@@ -7,14 +7,14 @@
 ## 🚀 Implementation Progress
 
 **Phase 1-2 Complete**: Core infrastructure and data layer fully implemented
-- ✅ **T001-T020 COMPLETED** (20/50 tasks) 
-- 🎯 **Core System + Application Lifecycle Operational**: MLB data retrieval, display rendering, unified scheduler system with data update coordinator, team preference system, division standings display, pregame information display, and application lifecycle management working
-- 📊 **Current Capability**: Live scoreboard display with emulation mode, unified scheduler coordinating all content types with intelligent rotation, coordinated data updates with 10-second intervals for live games using goroutines and channels, personalized team preferences with 2x display duration for favorites, division standings with team records and games back calculations, comprehensive pregame information with weather integration
+- ✅ **T001-T021 COMPLETED** (21/50 tasks) 
+- 🎯 **Core System + Application Lifecycle + News Display Operational**: MLB data retrieval, display rendering, unified scheduler system with data update coordinator, team preference system, division standings display, pregame information display, news display system with scrolling headlines, and application lifecycle management working
+- 📊 **Current Capability**: Live scoreboard display with emulation mode, unified scheduler coordinating all content types with intelligent rotation, coordinated data updates with 10-second intervals for live games using goroutines and channels, personalized team preferences with 2x display duration for favorites, division standings with team records and games back calculations, comprehensive pregame information with weather integration, scrolling news headlines with team-specific filtering and multi-source aggregation
 - 🔄 **Active Features**: Game data fetching, LED matrix rendering, unified content rotation management with scheduler service, real-time data coordination with retry logic and error handling, preference-based game prioritization, configurable team filters, standings display with division rotation and favorite team highlighting, pregame information with start times, team records, weather conditions, and pitcher information, multiple display modes (auto, games only, pregame only, standings only, favorites only, mixed), update synchronization across services, application lifecycle management with coordinated startup/shutdown, configuration change restart monitoring, and signal-based control
 
-**Current Phase**: Core system and lifecycle management complete, ready for news integration and advanced features
+**Current Phase**: Core system, lifecycle management, and news display complete, ready for weather integration and advanced features
 
-**Next Phase**: News display system, weather integration, and enhanced user experience features  
+**Next Phase**: Weather integration, advanced display features, and enhanced user experience capabilities  
 
 ## Task Organization
 
@@ -383,21 +383,21 @@ Tasks are organized by user story priority and implementation phases. Each task 
 
 ## Phase 7: News and Weather Features (P3 Tasks)
 
-### T021: News Display System
+### T021: News Display System ✅ COMPLETED
 - **Priority**: P3
 - **Story**: US5 (News and Weather Information)
-- **Dependencies**: T005, T013
+- **Dependencies**: T005 ✅, T013 ✅
 - **Files**:
-  - `/internal/display/renderers/news.go`
-  - `/internal/display/renderers/ticker.go`
-  - `/internal/services/news/aggregator.go`
+  - `/internal/display/renderers/news.go` ✅
+  - `/internal/display/renderers/ticker.go` ✅
+  - `/internal/services/news/aggregator.go` ✅
 - **Description**: Scrolling news headlines with team-specific filtering and multiple source support
 - **Acceptance Criteria**:
-  - [ ] Scrolling news headlines (FR-009)
-  - [ ] Team-specific news filtering (FR-019)
-  - [ ] Multiple news source support (FR-019)
-  - [ ] News display during off-day periods (FR-009)
-- **Estimate**: 4 hours
+  - [x] Scrolling news headlines (FR-009) ✅
+  - [x] Team-specific news filtering (FR-019) ✅
+  - [x] Multiple news source support (FR-019) ✅
+  - [x] News display during off-day periods (FR-009) ✅
+- **Estimate**: 4 hours **Status**: COMPLETED
 
 ### T022: Weather Information Display
 - **Priority**: P3
