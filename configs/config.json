@@ -48,7 +48,7 @@
     "chains": 1,
     "gpio_mapping": "regular",
     "pwm_bits": 11,
-    "emulation": false
+    "emulation": true
   },
   "updated_at": "2025-11-02T14:35:34.009448388-05:00"
 }

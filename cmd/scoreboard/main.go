@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"image/color"
 	"os"
 	"os/signal"
 	"syscall"
@@ -12,7 +13,9 @@ import (
 	"mlb-led-scoreboard/internal/api/rss"
 	"mlb-led-scoreboard/internal/api/weather"
 	"mlb-led-scoreboard/internal/config"
+	"mlb-led-scoreboard/internal/display"
 	"mlb-led-scoreboard/internal/logger"
+	"mlb-led-scoreboard/internal/renderer"
 	"mlb-led-scoreboard/internal/service/data"
 )
 
@@ -104,6 +107,35 @@ func run(ctx context.Context, log *logger.Logger) error {
 		log.Info("Weather API key not configured - weather functionality disabled")
 	}
 
+	// Initialize display service
+	log.Info("Initializing display system...")
+
+	displayConfig := display.DisplayConfig{
+		Width:         cfg.Hardware.MatrixWidth,
+		Height:        cfg.Hardware.MatrixHeight,
+		Emulation:     cfg.Hardware.Emulation,
+		Brightness:    100,                  // Default brightness
+		EmulationFile: "display_output.png", // For emulation mode
+		PWMBits:       cfg.Hardware.PWMBits,
+		Chains:        cfg.Hardware.Chains,
+		GPIOMapping:   cfg.Hardware.GPIOMapping,
+	}
+
+	displayService, err := display.NewService(displayConfig, log.WithComponent("display"))
+	if err != nil {
+		return fmt.Errorf("failed to create display service: %w", err)
+	}
+
+	if err := displayService.Initialize(); err != nil {
+		return fmt.Errorf("failed to initialize display service: %w", err)
+	}
+
+	if cfg.Hardware.Emulation {
+		log.Info("Display service initialized in emulation mode - output to PNG files")
+	} else {
+		log.Info("Display service initialized for hardware LED matrix")
+	}
+
 	// Initialize data orchestration service
 	dataConfig := data.DefaultConfig()
 	// Configure favorite teams from config if available
@@ -114,8 +146,34 @@ func run(ctx context.Context, log *logger.Logger) error {
 	dataService := data.NewService(mlbClient, rssClient, weatherClient, dataConfig, log.WithComponent("data"))
 	log.Info("Data service initialized with MLB API, RSS feeds, and weather support")
 
-	// Demonstrate functionality
-	go demonstrateDataService(ctx, dataService, log)
+	// Initialize renderer service
+	log.Info("Initializing game renderer service...")
+
+	rendererConfig := renderer.DefaultServiceConfig()
+	// Configure favorite teams from config if available
+	if len(cfg.Teams.Preferred) > 0 {
+		rendererConfig.Rotation.FavoriteTeams = cfg.Teams.Preferred
+	}
+
+	rendererService, err := renderer.NewService(
+		displayService,
+		dataService,
+		rendererConfig,
+		log.WithComponent("renderer"),
+	)
+	if err != nil {
+		return fmt.Errorf("failed to create renderer service: %w", err)
+	}
+
+	// Start the renderer service
+	if err := rendererService.Start(); err != nil {
+		return fmt.Errorf("failed to start renderer service: %w", err)
+	}
+
+	log.Info("Game renderer service started - displaying MLB scoreboard data")
+
+	// Demonstrate functionality with renderer
+	go demonstrateServicesWithRenderer(ctx, dataService, displayService, rendererService, log)
 
 	log.Info("MLB LED Scoreboard is running...")
 	log.Info("Press Ctrl+C to exit")
@@ -124,9 +182,69 @@ func run(ctx context.Context, log *logger.Logger) error {
 	<-ctx.Done()
 
 	// Cleanup
+	if rendererService != nil && rendererService.IsRunning() {
+		if err := rendererService.Stop(); err != nil {
+			log.Error("Error stopping renderer service: %v", err)
+		}
+	}
 	dataService.ClearCache()
+	if err := displayService.Close(); err != nil {
+		log.Error("Error closing display service: %v", err)
+	}
 	log.Info("Application stopped.")
 	return nil
+}
+
+// demonstrateServices shows the capabilities of the data and display services
+func demonstrateServices(ctx context.Context, dataService *data.Service, displayService *display.Service, log *logger.Logger) {
+	// Wait a bit before starting demonstrations
+	time.Sleep(2 * time.Second)
+
+	log.Info("=== Demonstrating MLB LED Scoreboard Services ===")
+
+	// Test display first
+	log.Info("Testing display system...")
+	if err := testDisplay(displayService, log); err != nil {
+		log.Error("Display test failed: %v", err)
+	}
+
+	// Then test data services
+	demonstrateDataService(ctx, dataService, log)
+}
+
+// demonstrateServicesWithRenderer shows the full scoreboard in action
+func demonstrateServicesWithRenderer(ctx context.Context, dataService *data.Service, displayService *display.Service, rendererService *renderer.Service, log *logger.Logger) {
+	// Wait a bit for services to initialize
+	time.Sleep(3 * time.Second)
+
+	log.Info("=== MLB LED Scoreboard with Game Renderer Active ===")
+
+	// Show renderer status
+	status := rendererService.GetStatus()
+	log.Info("Renderer service status: %+v", status)
+
+	// Let it run for a demo period
+	log.Info("Game renderer is now active - displaying live MLB scoreboard data")
+	log.Info("The LED matrix will rotate through today's games automatically")
+	log.Info("Check display_output.png to see the scoreboard rendering")
+
+	// Show periodic updates
+	ticker := time.NewTicker(30 * time.Second)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			status := rendererService.GetStatus()
+			if rotationStatus, ok := status["rotation"].(map[string]interface{}); ok {
+				if totalGames, ok := rotationStatus["total_games"].(int); ok {
+					log.Info("Renderer status: %d games in rotation", totalGames)
+				}
+			}
+		}
+	}
 }
 
 // demonstrateDataService shows the capabilities of the data service
@@ -234,4 +352,65 @@ func demonstrateDataService(ctx context.Context, dataService *data.Service, log 
 	log.Info("=== Data service demonstration complete ===")
 	log.Info("Application will continue running normally...")
 	log.Info("In production, this would drive the LED matrix display")
+}
+
+// testDisplay demonstrates display functionality
+func testDisplay(displayService *display.Service, log *logger.Logger) error {
+	log.Info("Initializing display...")
+
+	// Get the display and canvas
+	disp := displayService.GetDisplay()
+	canvas := disp.GetCanvas()
+
+	// Clear the display
+	disp.Clear()
+	canvas.Clear()
+
+	// Test basic drawing
+	log.Info("Drawing test pattern...")
+
+	// Draw a border
+	red := color.RGBA{255, 0, 0, 255}
+	green := color.RGBA{0, 255, 0, 255}
+	blue := color.RGBA{0, 0, 255, 255}
+	white := color.RGBA{255, 255, 255, 255}
+
+	width := disp.Width()
+	height := disp.Height()
+
+	// Draw border lines
+	for x := 0; x < width; x++ {
+		canvas.Set(x, 0, red)        // Top border
+		canvas.Set(x, height-1, red) // Bottom border
+	}
+	for y := 0; y < height; y++ {
+		canvas.Set(0, y, red)       // Left border
+		canvas.Set(width-1, y, red) // Right border
+	}
+
+	// Draw some test text
+	font := display.DefaultFont()
+	if width >= 64 { // Only if display is wide enough
+		canvas.DrawText("MLB", 8, 8, white, font)
+		canvas.DrawText("LED", 8, 18, green, font)
+	} else {
+		canvas.DrawText("MLB", 2, 2, white, font)
+		canvas.DrawText("LED", 2, 12, green, font)
+	}
+
+	// Draw some colored pixels
+	for i := 0; i < 5; i++ {
+		canvas.Set(5+i, height/2, blue)
+		canvas.Set(5+i, height/2+1, green)
+	}
+
+	// Update the display
+	if err := disp.Show(); err != nil {
+		return fmt.Errorf("failed to show display: %w", err)
+	}
+
+	log.Info("Display test pattern rendered successfully")
+	log.Info("Display size: %dx%d pixels", width, height)
+
+	return nil
 }
