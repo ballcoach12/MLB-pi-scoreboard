@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"flag"
 	"fmt"
 	"image/color"
 	"os"
@@ -17,9 +18,25 @@ import (
 	"mlb-led-scoreboard/internal/logger"
 	"mlb-led-scoreboard/internal/renderer"
 	"mlb-led-scoreboard/internal/service/data"
+
+	"golang.org/x/term"
 )
 
 func main() {
+	// Parse command line flags
+	var consoleDisplay = flag.Bool("console-display", false, "Enable console LED matrix display in terminal")
+	flag.Parse()
+
+	// Validate console display requirements
+	if *consoleDisplay {
+		if !term.IsTerminal(int(os.Stdout.Fd())) {
+			fmt.Fprintf(os.Stderr, "Error: console display requires interactive terminal\n")
+			fmt.Fprintf(os.Stderr, "Output appears to be redirected. Run without redirection:\n")
+			fmt.Fprintf(os.Stderr, "  ./scoreboard --console-display\n")
+			os.Exit(1)
+		}
+	}
+
 	// Initialize logger
 	log := logger.New(logger.Config{
 		Level:     "INFO",
@@ -28,6 +45,9 @@ func main() {
 	})
 
 	log.Info("MLB LED Scoreboard starting...")
+	if *consoleDisplay {
+		log.Info("Console display mode enabled - LED matrix will be displayed in terminal")
+	}
 
 	// Create context that will be cancelled on interrupt signals
 	ctx, cancel := context.WithCancel(context.Background())
@@ -39,7 +59,7 @@ func main() {
 
 	// Start the application in a goroutine
 	go func() {
-		if err := run(ctx, log); err != nil {
+		if err := run(ctx, log, *consoleDisplay); err != nil {
 			log.Error("Application error: %v", err)
 			os.Exit(1)
 		}
@@ -52,7 +72,7 @@ func main() {
 }
 
 // run contains the main application logic
-func run(ctx context.Context, log *logger.Logger) error {
+func run(ctx context.Context, log *logger.Logger, consoleDisplay bool) error {
 	// Initialize configuration service
 	configPath := "configs/config.json"
 	if envPath := os.Getenv("MLB_CONFIG_PATH"); envPath != "" {
@@ -116,9 +136,16 @@ func run(ctx context.Context, log *logger.Logger) error {
 		Emulation:     cfg.Hardware.Emulation,
 		Brightness:    100,                  // Default brightness
 		EmulationFile: "display_output.png", // For emulation mode
+		ConsoleOutput: consoleDisplay,       // Enable console display if flag is set
 		PWMBits:       cfg.Hardware.PWMBits,
 		Chains:        cfg.Hardware.Chains,
 		GPIOMapping:   cfg.Hardware.GPIOMapping,
+	}
+
+	// Override emulation settings when console display is enabled
+	if consoleDisplay {
+		displayConfig.Emulation = true
+		log.Info("Console display enabled - forcing emulation mode")
 	}
 
 	displayService, err := display.NewService(displayConfig, log.WithComponent("display"))

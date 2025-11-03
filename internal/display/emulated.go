@@ -12,11 +12,12 @@ import (
 
 // EmulatedDisplay provides software emulation of LED matrix display
 type EmulatedDisplay struct {
-	config   DisplayConfig
-	logger   Logger
-	canvas   *EmulatedCanvas
-	mutex    sync.RWMutex
-	filename string
+	config          DisplayConfig
+	logger          Logger
+	canvas          *EmulatedCanvas
+	mutex           sync.RWMutex
+	filename        string
+	consoleRenderer *ConsoleRenderer
 }
 
 // EmulatedCanvas implements Canvas interface for software emulation
@@ -48,23 +49,50 @@ func NewEmulatedDisplay(config DisplayConfig, logger Logger) (*EmulatedDisplay, 
 		bounds: bounds,
 	}
 
-	return &EmulatedDisplay{
+	display := &EmulatedDisplay{
 		config:   config,
 		logger:   logger,
 		canvas:   canvas,
 		filename: filename,
-	}, nil
+	}
+
+	// Initialize console renderer if console output is enabled
+	if config.ConsoleOutput {
+		consoleRenderer, err := NewConsoleRenderer(config, logger)
+		if err != nil {
+			return nil, fmt.Errorf("failed to create console renderer: %w", err)
+		}
+		display.consoleRenderer = consoleRenderer
+	}
+
+	return display, nil
 }
 
 // Initialize initializes the emulated display
 func (d *EmulatedDisplay) Initialize() error {
 	d.logger.Debug("Initializing emulated display %dx%d", d.config.Width, d.config.Height)
+
+	// Initialize console renderer if present
+	if d.consoleRenderer != nil {
+		if err := d.consoleRenderer.Initialize(); err != nil {
+			return fmt.Errorf("failed to initialize console renderer: %w", err)
+		}
+	}
+
 	return d.Clear()
 }
 
 // Close closes the emulated display
 func (d *EmulatedDisplay) Close() error {
 	d.logger.Debug("Closing emulated display")
+
+	// Clean up console renderer if present
+	if d.consoleRenderer != nil {
+		if err := d.consoleRenderer.Close(); err != nil {
+			d.logger.Error("Failed to close console renderer: %v", err)
+		}
+	}
+
 	return nil
 }
 
@@ -82,7 +110,21 @@ func (d *EmulatedDisplay) Show() error {
 	d.mutex.RLock()
 	defer d.mutex.RUnlock()
 
-	// Save current state to PNG file
+	// If console output is enabled, render to terminal
+	if d.config.ConsoleOutput && d.consoleRenderer != nil {
+		// Convert canvas to pixel array
+		pixels := d.canvasToPixels()
+
+		// Render to console
+		if err := d.consoleRenderer.RenderFrame(pixels); err != nil {
+			return fmt.Errorf("failed to render to console: %w", err)
+		}
+
+		d.logger.Debug("Display output rendered to console")
+		return nil
+	}
+
+	// Default behavior: save current state to PNG file
 	file, err := os.Create(d.filename)
 	if err != nil {
 		return fmt.Errorf("failed to create output file: %w", err)
@@ -95,6 +137,22 @@ func (d *EmulatedDisplay) Show() error {
 
 	d.logger.Debug("Display output saved to %s", d.filename)
 	return nil
+}
+
+// canvasToPixels converts the internal canvas to a 2D color array for console rendering
+func (d *EmulatedDisplay) canvasToPixels() [][]color.Color {
+	width := d.canvas.bounds.Dx()
+	height := d.canvas.bounds.Dy()
+
+	pixels := make([][]color.Color, height)
+	for y := 0; y < height; y++ {
+		pixels[y] = make([]color.Color, width)
+		for x := 0; x < width; x++ {
+			pixels[y][x] = d.canvas.img.At(x, y)
+		}
+	}
+
+	return pixels
 }
 
 // SetBrightness sets the display brightness (emulated)

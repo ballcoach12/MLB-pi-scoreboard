@@ -114,6 +114,7 @@ type DisplayConfig struct {
 	// Software emulation
 	Emulation     bool   `json:"emulation"`
 	EmulationFile string `json:"emulation_file"`
+	ConsoleOutput bool   `json:"console_output"`
 }
 
 // DefaultDisplayConfig returns default display configuration
@@ -133,6 +134,7 @@ func DefaultDisplayConfig() DisplayConfig {
 		InvertColors:  false,
 		Emulation:     true, // Enable emulation by default for development
 		EmulationFile: "display_output.png",
+		ConsoleOutput: false, // Set to true to output to terminal instead of PNG
 	}
 }
 
