@@ -55,11 +55,13 @@ func NewService(
 		logger,
 	)
 
-	// Create rotation manager
+	// Create rotation manager (preference components can be added later)
 	rotationManager := NewRotationManager(
 		gameRenderer,
 		config.Rotation,
 		logger,
+		nil, // preference engine - will be integrated later
+		nil, // priority manager - will be integrated later
 	)
 
 	return &Service{

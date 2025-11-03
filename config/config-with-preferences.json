@@ -1,0 +1,74 @@
+{
+  "display": {
+    "width": 64,
+    "height": 32,
+    "brightness": 80,
+    "hardware_mapping": "adafruit-hat",
+    "emulated": true,
+    "output_path": "display_output.png"
+  },
+  "data": {
+    "mlb_api": {
+      "base_url": "https://statsapi.mlb.com/api/v1",
+      "timeout": 10,
+      "rate_limit": 100
+    },
+    "refresh_interval": 30,
+    "max_retries": 3,
+    "cache_duration": 300
+  },
+  "renderer": {
+    "game_renderer": {
+      "scroll_speed": 2,
+      "update_rate": "1s",
+      "rotation_rate": "10s",
+      "show_logo": true,
+      "show_innings": true,
+      "scroll_long_text": true,
+      "use_12h_time": true,
+      "colors": {
+        "background": {"r": 0, "g": 0, "b": 0, "a": 255},
+        "text": {"r": 255, "g": 255, "b": 255, "a": 255},
+        "score": {"r": 255, "g": 215, "b": 0, "a": 255},
+        "status": {"r": 0, "g": 255, "b": 0, "a": 255},
+        "highlight": {"r": 255, "g": 0, "b": 0, "a": 255},
+        "error": {"r": 255, "g": 0, "b": 0, "a": 255}
+      }
+    },
+    "rotation": {
+      "live_game_duration": "15s",
+      "pregame_duration": "8s", 
+      "final_game_duration": "6s",
+      "prioritize_live_games": true,
+      "prioritize_favorites": true,
+      "only_show_live_games": false,
+      "only_show_today": true,
+      "favorite_teams": ["NYY", "BOS", "LAD"]
+    }
+  },
+  "preferences": {
+    "favorite_teams": ["NYY", "BOS", "LAD", "SF"],
+    "favorite_divisions": ["AL East", "NL West"],
+    "preferred_multiplier": 2.0,
+    "only_show_favorites": false,
+    "fallback_to_all": true,
+    "prefer_standings": ["AL East", "NL West"],
+    "show_wild_card": true,
+    "live_game_priority": 50,
+    "preferred_priority": 30,
+    "division_priority": 15,
+    "rotation_strategy": "FavoritesFirst",
+    "filter_criteria": {
+      "only_today": true,
+      "exclude_statuses": ["Postponed", "Cancelled"],
+      "only_close_games": false,
+      "exclude_blowouts": false,
+      "min_score": 0
+    }
+  },
+  "logging": {
+    "level": "info",
+    "format": "text",
+    "output": "stdout"
+  }
+}

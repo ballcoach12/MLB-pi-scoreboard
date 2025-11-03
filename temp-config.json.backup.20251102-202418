@@ -1,0 +1,12 @@
+{
+  "favorite_teams": [],
+  "favorite_divisions": [],
+  "preferred_multiplier": 2,
+  "only_show_favorites": false,
+  "fallback_to_all": true,
+  "prefer_standings": [],
+  "show_wild_card": false,
+  "live_game_priority": 50,
+  "preferred_priority": 30,
+  "division_priority": 15
+}

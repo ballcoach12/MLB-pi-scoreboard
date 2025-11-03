@@ -1,0 +1,20 @@
+[
+  {
+    "timestamp": "2025-11-02T20:24:18.425788902-05:00",
+    "updated_by": "demo-user",
+    "changes": {
+      "favorite_teams": [
+        "NYY",
+        "BOS",
+        "LAD",
+        "SF",
+        "CHC"
+      ],
+      "preferred_priority": 35,
+      "updated_by": "demo-user",
+      "updated_at": "2025-11-02T20:24:18.425788902-05:00"
+    },
+    "previous_hash": "ed",
+    "new_hash": "109"
+  }
+]

@@ -7,18 +7,22 @@ import (
 	"time"
 
 	"mlb-led-scoreboard/internal/api/mlb"
+	"mlb-led-scoreboard/internal/models"
+	"mlb-led-scoreboard/internal/service/preferences"
 )
 
 // RotationManager manages the rotation between multiple games
 type RotationManager struct {
-	renderer     *GameRenderer
-	games        []*Game
-	currentIndex int
-	isRunning    bool
-	stopChan     chan struct{}
-	mutex        sync.RWMutex
-	config       RotationConfig
-	logger       Logger
+	renderer         *GameRenderer
+	games            []*Game
+	currentIndex     int
+	isRunning        bool
+	stopChan         chan struct{}
+	mutex            sync.RWMutex
+	config           RotationConfig
+	logger           Logger
+	preferenceEngine *preferences.Engine          // New: preference-based game prioritization
+	priorityManager  *preferences.PriorityManager // New: rotation strategy management
 }
 
 // RotationConfig configures the rotation behavior
@@ -39,15 +43,23 @@ type RotationConfig struct {
 }
 
 // NewRotationManager creates a new rotation manager
-func NewRotationManager(renderer *GameRenderer, config RotationConfig, logger Logger) *RotationManager {
+func NewRotationManager(
+	renderer *GameRenderer,
+	config RotationConfig,
+	logger Logger,
+	preferenceEngine *preferences.Engine,
+	priorityManager *preferences.PriorityManager,
+) *RotationManager {
 	return &RotationManager{
-		renderer:     renderer,
-		games:        make([]*Game, 0),
-		currentIndex: 0,
-		isRunning:    false,
-		stopChan:     make(chan struct{}),
-		config:       config,
-		logger:       logger,
+		renderer:         renderer,
+		games:            make([]*Game, 0),
+		currentIndex:     0,
+		isRunning:        false,
+		stopChan:         make(chan struct{}),
+		config:           config,
+		logger:           logger,
+		preferenceEngine: preferenceEngine,
+		priorityManager:  priorityManager,
 	}
 }
 
@@ -56,19 +68,25 @@ func (rm *RotationManager) UpdateGames(gameDataList []*mlb.GameData) error {
 	rm.mutex.Lock()
 	defer rm.mutex.Unlock()
 
-	// Convert GameData to Game objects
+	// Convert GameData to Game objects and use preference-based prioritization
 	games := make([]*Game, 0, len(gameDataList))
+
 	for _, gameData := range gameDataList {
 		if game := NewGameFromGameData(gameData); game != nil {
-			// Apply filters
+			// Apply basic filters first
 			if rm.shouldIncludeGame(game) {
 				games = append(games, game)
 			}
 		}
 	}
 
-	// Sort games by priority
-	games = rm.prioritizeGames(games)
+	// Use preference engine to enhance prioritization if available
+	if rm.preferenceEngine != nil {
+		games = rm.prioritizeGamesWithPreferences(games)
+	} else {
+		// Fallback to existing prioritization
+		games = rm.prioritizeGames(games)
+	}
 
 	rm.games = games
 
@@ -77,7 +95,7 @@ func (rm *RotationManager) UpdateGames(gameDataList []*mlb.GameData) error {
 		rm.currentIndex = 0
 	}
 
-	rm.logger.Info("Updated game rotation: %d games", len(games))
+	rm.logger.Info("Updated game rotation: %d games (with preferences)", len(games))
 	return nil
 }
 
@@ -369,6 +387,85 @@ func (rm *RotationManager) GetStatus() map[string]interface{} {
 	}
 
 	return status
+}
+
+// prioritizeGamesWithPreferences uses the preference engine to sort games
+func (rm *RotationManager) prioritizeGamesWithPreferences(games []*Game) []*Game {
+	if rm.preferenceEngine == nil {
+		return rm.prioritizeGames(games) // Fallback to default
+	}
+
+	ctx := context.Background()
+
+	// Convert renderer Games to models.Game
+	modelGames := make([]models.Game, 0, len(games))
+	gameMap := make(map[string]*Game) // To map back to renderer games
+
+	for _, game := range games {
+		modelGame := rm.convertToModelGame(game)
+		modelGames = append(modelGames, modelGame)
+		gameMap[fmt.Sprintf("%d", game.ID)] = game
+	}
+
+	// Get prioritized games using preference engine
+	prioritizedGames, err := rm.preferenceEngine.PrioritizeGames(ctx, modelGames)
+	if err != nil {
+		rm.logger.Warn("Preference prioritization failed, using default: %v", err)
+		return rm.prioritizeGames(games)
+	}
+
+	// Convert back to renderer Games maintaining order
+	result := make([]*Game, 0, len(prioritizedGames))
+	for _, priorityGame := range prioritizedGames {
+		if rendererGame, exists := gameMap[priorityGame.Game.ID]; exists {
+			result = append(result, rendererGame)
+		}
+	}
+
+	// Add any missing games that weren't prioritized
+	for _, game := range games {
+		found := false
+		for _, resultGame := range result {
+			if resultGame.ID == game.ID {
+				found = true
+				break
+			}
+		}
+		if !found {
+			result = append(result, game)
+		}
+	}
+
+	return result
+}
+
+// convertToModelGame converts renderer.Game to models.Game
+func (rm *RotationManager) convertToModelGame(game *Game) models.Game {
+	startTime := time.Now()
+	if game.StartTime != nil {
+		startTime = *game.StartTime
+	}
+
+	return models.Game{
+		ID:     fmt.Sprintf("%d", game.ID),
+		Date:   startTime,
+		Status: models.GameStatus(game.Status),
+		Inning: game.Inning,
+		HomeTeam: models.Team{
+			Name:         game.HomeTeam.Name,
+			Abbreviation: game.HomeTeam.Abbreviation,
+		},
+		AwayTeam: models.Team{
+			Name:         game.AwayTeam.Name,
+			Abbreviation: game.AwayTeam.Abbreviation,
+		},
+		Score: models.Score{
+			Home: game.HomeScore,
+			Away: game.AwayScore,
+		},
+		StartTime:   startTime,
+		LastUpdated: time.Now(),
+	}
 }
 
 // DefaultRotationConfig returns default rotation configuration
