@@ -1,0 +1,34 @@
+{
+  "name": "retro",
+  "description": "Retro green monochrome theme inspired by 1980s scoreboards",
+  "version": "1.0.0",
+  "author": "MLB LED Scoreboard",
+  "interface": {
+    "background": {"R": 0, "G": 0, "B": 0, "A": 255},
+    "text": {"R": 0, "G": 255, "B": 0, "A": 255},
+    "border": {"R": 0, "G": 192, "B": 0, "A": 255},
+    "highlight": {"R": 0, "G": 255, "B": 128, "A": 255},
+    "warning": {"R": 255, "G": 255, "B": 0, "A": 255},
+    "error": {"R": 255, "G": 0, "B": 0, "A": 255},
+    "success": {"R": 0, "G": 255, "B": 0, "A": 255},
+    "info": {"R": 0, "G": 192, "B": 192, "A": 255},
+    "muted": {"R": 0, "G": 128, "B": 0, "A": 255}
+  },
+  "game_status": {
+    "live": {"R": 0, "G": 255, "B": 0, "A": 255},
+    "final": {"R": 0, "G": 192, "B": 0, "A": 255},
+    "preview": {"R": 0, "G": 128, "B": 0, "A": 255},
+    "postponed": {"R": 255, "G": 0, "B": 0, "A": 255},
+    "cancelled": {"R": 255, "G": 0, "B": 0, "A": 255},
+    "suspended": {"R": 255, "G": 128, "B": 0, "A": 255},
+    "delayed": {"R": 255, "G": 128, "B": 0, "A": 255},
+    "warmup": {"R": 0, "G": 128, "B": 0, "A": 255}
+  },
+  "inning": {
+    "current_top": {"R": 0, "G": 255, "B": 128, "A": 255},
+    "current_bottom": {"R": 128, "G": 255, "B": 0, "A": 255},
+    "completed": {"R": 0, "G": 128, "B": 0, "A": 255},
+    "future": {"R": 0, "G": 64, "B": 0, "A": 255},
+    "extra": {"R": 0, "G": 255, "B": 255, "A": 255}
+  }
+}

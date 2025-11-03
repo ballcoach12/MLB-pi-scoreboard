@@ -1,0 +1,46 @@
+{
+  "name": "modern",
+  "description": "Modern blue and white theme with clean aesthetics",
+  "version": "1.0.0",
+  "author": "MLB LED Scoreboard",
+  "interface": {
+    "background": {"R": 16, "G": 32, "B": 64, "A": 255},
+    "text": {"R": 255, "G": 255, "B": 255, "A": 255},
+    "border": {"R": 64, "G": 128, "B": 192, "A": 255},
+    "highlight": {"R": 0, "G": 153, "B": 255, "A": 255},
+    "warning": {"R": 255, "G": 193, "B": 7, "A": 255},
+    "error": {"R": 220, "G": 53, "B": 69, "A": 255},
+    "success": {"R": 40, "G": 167, "B": 69, "A": 255},
+    "info": {"R": 23, "G": 162, "B": 184, "A": 255},
+    "muted": {"R": 108, "G": 117, "B": 125, "A": 255}
+  },
+  "game_status": {
+    "live": {"R": 40, "G": 167, "B": 69, "A": 255},
+    "final": {"R": 255, "G": 193, "B": 7, "A": 255},
+    "preview": {"R": 23, "G": 162, "B": 184, "A": 255},
+    "postponed": {"R": 220, "G": 53, "B": 69, "A": 255},
+    "cancelled": {"R": 220, "G": 53, "B": 69, "A": 255},
+    "suspended": {"R": 255, "G": 133, "B": 27, "A": 255},
+    "delayed": {"R": 255, "G": 133, "B": 27, "A": 255},
+    "warmup": {"R": 108, "G": 117, "B": 125, "A": 255}
+  },
+  "inning": {
+    "current_top": {"R": 255, "G": 193, "B": 7, "A": 255},
+    "current_bottom": {"R": 0, "G": 153, "B": 255, "A": 255},
+    "completed": {"R": 108, "G": 117, "B": 125, "A": 255},
+    "future": {"R": 64, "G": 69, "B": 75, "A": 255},
+    "extra": {"R": 214, "G": 51, "B": 132, "A": 255}
+  },
+  "team_overrides": {
+    "NYY": {
+      "team_id": "NYY",
+      "primary": {"R": 0, "G": 153, "B": 255, "A": 255},
+      "enabled": true
+    },
+    "BOS": {
+      "team_id": "BOS", 
+      "primary": {"R": 255, "G": 193, "B": 7, "A": 255},
+      "enabled": true
+    }
+  }
+}
