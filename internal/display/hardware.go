@@ -3,38 +3,57 @@ package display
 import (
 	"image"
 	"image/color"
-	"runtime"
+
+	"mlb-led-scoreboard/internal/display/hardware"
 )
 
-// HardwareDisplay provides hardware LED matrix display support
-// This would integrate with rpi-rgb-led-matrix library in production
+// HardwareDisplay provides hardware LED matrix display support using hardware matrix implementation
 type HardwareDisplay struct {
 	config DisplayConfig
 	logger Logger
 	canvas Canvas
+	matrix *hardware.Matrix
 }
 
-// NewHardwareDisplay creates a new hardware display
+// NewHardwareDisplay creates a new hardware display with proper matrix integration (FR-027)
 func NewHardwareDisplay(config DisplayConfig, logger Logger) (*HardwareDisplay, error) {
-	// Check if we're on a supported platform
-	if runtime.GOOS != "linux" || runtime.GOARCH != "arm" {
-		return nil, ErrHardwareNotSupported
-	}
-
 	if config.Width <= 0 || config.Height <= 0 {
 		return nil, ErrInvalidDimensions
 	}
 
-	// In a real implementation, this would initialize the rpi-rgb-led-matrix library
-	logger.Warn("Hardware display support not fully implemented - using stub")
+	// Convert DisplayConfig to MatrixConfig
+	matrixConfig := hardware.MatrixConfig{
+		Rows:            config.Height,
+		Cols:            config.Width,
+		ChainLen:        config.Chains,
+		Parallel:        config.Parallel,
+		PWMBits:         config.PWMBits,
+		PWMLSBNanosec:   130, // Default PWM LSB nanoseconds
+		PWMFrequency:    config.PWMFreq,
+		GPIOSlowdown:    config.SlowdownGPIO,
+		HardwareMapping: config.GPIOMapping,
+		Brightness:      config.Brightness,
+		LEDRGBSequence:  "RGB",
+	}
+
+	// Create hardware matrix (FR-027, FR-002)
+	matrix, err := hardware.NewMatrix(matrixConfig, logger)
+	if err != nil {
+		return nil, err
+	}
+
+	// Create canvas adapter
+	canvas := &HardwareCanvas{
+		width:  config.Width,
+		height: config.Height,
+		matrix: matrix,
+	}
 
 	return &HardwareDisplay{
 		config: config,
 		logger: logger,
-		canvas: &HardwareCanvas{
-			width:  config.Width,
-			height: config.Height,
-		},
+		canvas: canvas,
+		matrix: matrix,
 	}, nil
 }
 
@@ -42,13 +61,12 @@ func NewHardwareDisplay(config DisplayConfig, logger Logger) (*HardwareDisplay, 
 func (d *HardwareDisplay) Initialize() error {
 	d.logger.Info("Initializing hardware LED matrix %dx%d", d.config.Width, d.config.Height)
 
-	// In production, this would:
-	// 1. Initialize the rpi-rgb-led-matrix library
-	// 2. Set up GPIO pins
-	// 3. Configure matrix options
-	// 4. Create the matrix instance
+	// Initialize the hardware matrix (FR-027)
+	if err := d.matrix.Initialize(); err != nil {
+		return err
+	}
 
-	d.logger.Warn("Hardware display initialization stubbed")
+	d.logger.Info("Hardware display initialized successfully")
 	return nil
 }
 
@@ -56,7 +74,11 @@ func (d *HardwareDisplay) Initialize() error {
 func (d *HardwareDisplay) Close() error {
 	d.logger.Info("Closing hardware display")
 
-	// In production, this would clean up hardware resources
+	// Close the hardware matrix
+	if d.matrix != nil {
+		return d.matrix.Close()
+	}
+
 	return nil
 }
 
@@ -64,7 +86,11 @@ func (d *HardwareDisplay) Close() error {
 func (d *HardwareDisplay) Clear() error {
 	d.logger.Debug("Clearing hardware display")
 
-	// In production, this would clear the matrix buffer
+	// Clear the matrix buffer
+	if d.matrix != nil {
+		return d.matrix.Clear()
+	}
+
 	return nil
 }
 
@@ -72,7 +98,11 @@ func (d *HardwareDisplay) Clear() error {
 func (d *HardwareDisplay) Show() error {
 	d.logger.Debug("Updating hardware display")
 
-	// In production, this would push the buffer to the LED matrix
+	// Push buffer to LED matrix
+	if d.matrix != nil {
+		return d.matrix.Show()
+	}
+
 	return nil
 }
 
@@ -85,19 +115,29 @@ func (d *HardwareDisplay) SetBrightness(brightness int) error {
 	d.config.Brightness = brightness
 	d.logger.Debug("Set hardware brightness to %d%%", brightness)
 
-	// In production, this would adjust the matrix brightness
+	// Adjust matrix brightness
+	if d.matrix != nil {
+		return d.matrix.SetBrightness(brightness)
+	}
+
 	return nil
 }
 
 // Hardware display drawing primitives (stubs)
 
 func (d *HardwareDisplay) SetPixel(x, y int, c color.Color) error {
-	// In production, this would set a pixel on the hardware matrix
+	// Set pixel on hardware matrix
+	if d.matrix != nil {
+		return d.matrix.SetPixel(x, y, c)
+	}
 	return nil
 }
 
 func (d *HardwareDisplay) GetPixel(x, y int) color.Color {
-	// In production, this would read a pixel from the hardware matrix buffer
+	// Read pixel from hardware matrix buffer
+	if d.matrix != nil {
+		return d.matrix.GetPixel(x, y)
+	}
 	return ColorBlack
 }
 
@@ -170,23 +210,33 @@ func (d *HardwareDisplay) ColorModel() color.Model {
 	return color.RGBAModel
 }
 
-// HardwareCanvas provides a stub implementation for hardware canvas
+// HardwareCanvas provides hardware canvas implementation using matrix
 type HardwareCanvas struct {
 	width  int
 	height int
+	matrix *hardware.Matrix
 }
 
 func (c *HardwareCanvas) Set(x, y int, col color.Color) {
-	// In production, this would set a pixel in the hardware buffer
+	// Set pixel in hardware buffer
+	if c.matrix != nil {
+		c.matrix.SetPixel(x, y, col)
+	}
 }
 
 func (c *HardwareCanvas) At(x, y int) color.Color {
-	// In production, this would read a pixel from the hardware buffer
+	// Read pixel from hardware buffer
+	if c.matrix != nil {
+		return c.matrix.GetPixel(x, y)
+	}
 	return ColorBlack
 }
 
 func (c *HardwareCanvas) Clear() {
-	// In production, this would clear the hardware buffer
+	// Clear hardware buffer
+	if c.matrix != nil {
+		c.matrix.Clear()
+	}
 }
 
 func (c *HardwareCanvas) DrawText(text string, x, y int, col color.Color, font Font) error {

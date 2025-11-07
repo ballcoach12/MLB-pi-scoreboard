@@ -1,0 +1,82 @@
+{
+  "name": "StandardGame",
+  "category": "small", 
+  "dimensions": {
+    "width": 64,
+    "height": 32
+  },
+  "elements": [
+    {
+      "id": "away_team",
+      "type": "team_score",
+      "bounds": {
+        "x": 2,
+        "y": 2,
+        "width": 60,
+        "height": 8
+      },
+      "style": {
+        "font_name": "small",
+        "font_size": 6,
+        "text_color": "#FFFFFF",
+        "alignment": "left",
+        "padding": {"top": 0, "right": 0, "bottom": 0, "left": 0}
+      },
+      "priority": 1
+    },
+    {
+      "id": "home_team", 
+      "type": "team_score",
+      "bounds": {
+        "x": 2,
+        "y": 11,
+        "width": 60,
+        "height": 8
+      },
+      "style": {
+        "font_name": "small",
+        "font_size": 6,
+        "text_color": "#FFFFFF",
+        "alignment": "left", 
+        "padding": {"top": 0, "right": 0, "bottom": 0, "left": 0}
+      },
+      "priority": 1
+    },
+    {
+      "id": "inning",
+      "type": "game_status",
+      "bounds": {
+        "x": 2,
+        "y": 20,
+        "width": 28,
+        "height": 10
+      },
+      "style": {
+        "font_name": "small",
+        "font_size": 6,
+        "text_color": "#FFFF00",
+        "alignment": "left",
+        "padding": {"top": 0, "right": 0, "bottom": 0, "left": 0}
+      },
+      "priority": 2
+    },
+    {
+      "id": "count",
+      "type": "count_display", 
+      "bounds": {
+        "x": 31,
+        "y": 20,
+        "width": 31,
+        "height": 10
+      },
+      "style": {
+        "font_name": "small",
+        "font_size": 6,
+        "text_color": "#00FF00",
+        "alignment": "left",
+        "padding": {"top": 0, "right": 0, "bottom": 0, "left": 0}
+      },
+      "priority": 2
+    }
+  ]
+}

@@ -10,17 +10,24 @@ import (
 
 // Renderer provides advanced graphics rendering capabilities
 type Renderer struct {
-	canvas   display.Canvas
-	fonts    map[string]display.Font
-	colorMgr *ColorManager
+	canvas     display.Canvas
+	fonts      map[string]display.Font
+	ttFonts    map[string]*TrueTypeFont
+	fontLoader *FontLoader
+	colorMgr   *ColorManager
 }
 
 // NewRenderer creates a new graphics renderer
 func NewRenderer(canvas display.Canvas) *Renderer {
+	fontLoader := NewFontLoader()
+	fontLoader.LoadSystemFonts() // Automatically discover system fonts
+
 	return &Renderer{
-		canvas:   canvas,
-		fonts:    make(map[string]display.Font),
-		colorMgr: NewColorManager(),
+		canvas:     canvas,
+		fonts:      make(map[string]display.Font),
+		ttFonts:    make(map[string]*TrueTypeFont),
+		fontLoader: fontLoader,
+		colorMgr:   NewColorManager(),
 	}
 }
 
@@ -224,6 +231,111 @@ func (r *Renderer) DrawCenteredText(text string, centerX, y, maxWidth int, textC
 	}
 
 	return r.canvas.DrawText(text, startX, y, textColor, font)
+}
+
+// LoadTrueTypeFont loads a TrueType font for use in rendering
+func (r *Renderer) LoadTrueTypeFont(name string, size, dpi float64) error {
+	font, err := r.fontLoader.LoadFont(name, size, dpi)
+	if err != nil {
+		return fmt.Errorf("failed to load TrueType font %s: %w", name, err)
+	}
+
+	cacheKey := fmt.Sprintf("%s_%.1f_%.0f", name, size, dpi)
+	r.ttFonts[cacheKey] = font
+	return nil
+}
+
+// GetTrueTypeFont retrieves a loaded TrueType font
+func (r *Renderer) GetTrueTypeFont(name string, size, dpi float64) *TrueTypeFont {
+	cacheKey := fmt.Sprintf("%s_%.1f_%.0f", name, size, dpi)
+	if font, exists := r.ttFonts[cacheKey]; exists {
+		return font
+	}
+
+	// Try to load if not cached
+	err := r.LoadTrueTypeFont(name, size, dpi)
+	if err != nil {
+		return nil
+	}
+
+	return r.ttFonts[cacheKey]
+}
+
+// DrawTextWithTrueType renders text using TrueType font with anti-aliasing
+func (r *Renderer) DrawTextWithTrueType(text string, x, y int, textColor color.RGBA, fontName string, size, dpi float64) error {
+	if r.canvas == nil {
+		return fmt.Errorf("no canvas set")
+	}
+
+	// Get or load the TrueType font
+	font := r.GetTrueTypeFont(fontName, size, dpi)
+	if font == nil {
+		// Fall back to bitmap font
+		bitmapFont := r.GetFont("default")
+		return r.canvas.DrawText(text, x, y, textColor, bitmapFont)
+	}
+
+	return font.DrawText(r.canvas, text, x, y, textColor)
+}
+
+// DrawTextWithTeamColorsTT renders text using TrueType font with team-specific colors
+func (r *Renderer) DrawTextWithTeamColorsTT(text string, x, y int, teamID string, fontName string, size, dpi float64) error {
+	if r.canvas == nil {
+		return fmt.Errorf("no canvas set")
+	}
+
+	// Get team colors
+	colors, err := r.colorMgr.GetTeamColors(teamID)
+	if err != nil {
+		// Fall back to white text
+		return r.DrawTextWithTrueType(text, x, y, display.ColorWhite, fontName, size, dpi)
+	}
+
+	return r.DrawTextWithTrueType(text, x, y, colors.Primary, fontName, size, dpi)
+}
+
+// MeasureTrueTypeText measures TrueType text dimensions
+func (r *Renderer) MeasureTrueTypeText(text string, fontName string, size, dpi float64) (width, height int) {
+	font := r.GetTrueTypeFont(fontName, size, dpi)
+	if font == nil {
+		// Fall back to bitmap font measurement
+		bitmapFont := r.GetFont("default")
+		return bitmapFont.MeasureString(text)
+	}
+
+	return font.MeasureString(text)
+}
+
+// GetBestTrueTypeFont selects the best TrueType font for given constraints
+func (r *Renderer) GetBestTrueTypeFont(text string, maxWidth, maxHeight int, preferredFont string, dpi float64) (fontName string, size float64) {
+	// Try preferred font first
+	availableFonts := r.fontLoader.GetAvailableFonts()
+	testFonts := []string{preferredFont, "dejavu-sans", "liberation-sans", "arial"}
+
+	for _, fontName := range testFonts {
+		// Check if font is available
+		found := false
+		for _, available := range availableFonts {
+			if available == fontName {
+				found = true
+				break
+			}
+		}
+		if !found {
+			continue
+		}
+
+		// Try different sizes from largest to smallest
+		for size := 20.0; size >= 8.0; size -= 2.0 {
+			width, height := r.MeasureTrueTypeText(text, fontName, size, dpi)
+			if width <= maxWidth && height <= maxHeight {
+				return fontName, size
+			}
+		}
+	}
+
+	// If no TrueType font fits, return fallback
+	return "default", 8.0
 }
 
 // CreateImage creates an image from the current canvas for export/save

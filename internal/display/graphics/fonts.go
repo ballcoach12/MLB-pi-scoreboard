@@ -1,6 +1,7 @@
 package graphics
 
 import (
+	"fmt"
 	"image/color"
 
 	"mlb-led-scoreboard/internal/display"
@@ -8,18 +9,30 @@ import (
 
 // FontManager handles font loading and management
 type FontManager struct {
-	fonts map[string]display.Font
+	fonts    map[string]display.Font
+	ttLoader *FontLoader
+	preferTT bool
 }
 
 // NewFontManager creates a new font manager
 func NewFontManager() *FontManager {
+	ttLoader := NewFontLoader()
+	ttLoader.LoadSystemFonts()
+
 	fm := &FontManager{
-		fonts: make(map[string]display.Font),
+		fonts:    make(map[string]display.Font),
+		ttLoader: ttLoader,
+		preferTT: true, // Prefer TrueType fonts when available
 	}
 
 	// Load default fonts
 	fm.LoadDefaultFonts()
 	return fm
+}
+
+// SetPreferTrueType sets whether to prefer TrueType fonts over bitmap fonts
+func (fm *FontManager) SetPreferTrueType(prefer bool) {
+	fm.preferTT = prefer
 }
 
 // LoadDefaultFonts loads the built-in bitmap fonts
@@ -54,6 +67,22 @@ func (fm *FontManager) ListFonts() []string {
 		names = append(names, name)
 	}
 	return names
+}
+
+// ListTrueTypeFonts returns available TrueType font names
+func (fm *FontManager) ListTrueTypeFonts() []string {
+	if fm.ttLoader == nil {
+		return []string{}
+	}
+	return fm.ttLoader.GetAvailableFonts()
+}
+
+// GetTrueTypeFont loads a TrueType font with specified parameters
+func (fm *FontManager) GetTrueTypeFont(name string, size, dpi float64) (*TrueTypeFont, error) {
+	if fm.ttLoader == nil {
+		return nil, fmt.Errorf("TrueType font loader not available")
+	}
+	return fm.ttLoader.LoadFont(name, size, dpi)
 }
 
 // GetBestFitFont returns the best font for the given space constraints

@@ -1,0 +1,47 @@
+{
+  "name": "CompactStandings",
+  "category": "tiny",
+  "dimensions": {
+    "width": 32,
+    "height": 32
+  },
+  "elements": [
+    {
+      "id": "title",
+      "type": "division_title",
+      "bounds": {
+        "x": 1,
+        "y": 1,
+        "width": 30,
+        "height": 7
+      },
+      "style": {
+        "font_name": "tiny",
+        "font_size": 4,
+        "text_color": "#FFFF00",
+        "alignment": "center",
+        "padding": {"top": 0, "right": 0, "bottom": 0, "left": 0}
+      },
+      "priority": 1
+    },
+    {
+      "id": "team_list",
+      "type": "team_standings",
+      "bounds": {
+        "x": 1,
+        "y": 9,
+        "width": 30,
+        "height": 22
+      },
+      "style": {
+        "font_name": "tiny", 
+        "font_size": 4,
+        "text_color": "#FFFFFF",
+        "alignment": "left",
+        "padding": {"top": 0, "right": 0, "bottom": 0, "left": 0}
+      },
+      "priority": 2
+    }
+  ],
+  "max_teams": 3
+}

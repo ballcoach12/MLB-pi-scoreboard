@@ -1,0 +1,65 @@
+{
+  "name": "StandardStandings", 
+  "category": "small",
+  "dimensions": {
+    "width": 64,
+    "height": 32
+  },
+  "elements": [
+    {
+      "id": "title",
+      "type": "division_title",
+      "bounds": {
+        "x": 2,
+        "y": 2,
+        "width": 60,
+        "height": 8
+      },
+      "style": {
+        "font_name": "small",
+        "font_size": 6,
+        "text_color": "#FFFF00",
+        "alignment": "center",
+        "padding": {"top": 0, "right": 0, "bottom": 0, "left": 0}
+      },
+      "priority": 1
+    },
+    {
+      "id": "headers",
+      "type": "column_headers",
+      "bounds": {
+        "x": 2,
+        "y": 12,
+        "width": 60,
+        "height": 6
+      },
+      "style": {
+        "font_name": "tiny",
+        "font_size": 4,
+        "text_color": "#C8C8C8",
+        "alignment": "left",
+        "padding": {"top": 0, "right": 0, "bottom": 0, "left": 0}
+      },
+      "priority": 1
+    },
+    {
+      "id": "team_list",
+      "type": "team_standings",
+      "bounds": {
+        "x": 2,
+        "y": 19,
+        "width": 60,
+        "height": 11
+      },
+      "style": {
+        "font_name": "tiny",
+        "font_size": 4,
+        "text_color": "#FFFFFF",
+        "alignment": "left",
+        "padding": {"top": 0, "right": 0, "bottom": 0, "left": 0}
+      },
+      "priority": 2
+    }
+  ],
+  "max_teams": 4
+}
