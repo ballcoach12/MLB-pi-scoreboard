@@ -245,7 +245,7 @@ Tasks are organized by user story priority and implementation phases. Each task 
   - [x] Complete backward compatibility with bitmap fonts ✅
 - **Estimate**: 5 hours **Status**: COMPLETED (Enhanced - 7 hours actual)
 
-### T013: Layout Engine and Templates
+### T013: Layout Engine and Templates ✅ COMPLETED
 - **Priority**: P2
 - **Story**: US1 (Live Game Display) - adaptive layouts
 - **Dependencies**: T012
@@ -256,10 +256,10 @@ Tasks are organized by user story priority and implementation phases. Each task 
   - `/templates/`
 - **Description**: Adaptive layout system that adjusts content based on matrix dimensions
 - **Acceptance Criteria**:
-  - [ ] Layout adaptation based on matrix dimensions (FR-013)
-  - [ ] Template-based layout definitions
-  - [ ] Game, standings, news, weather layouts
-  - [ ] Responsive design for different screen sizes
+  - [x] Layout adaptation based on matrix dimensions (FR-013)
+  - [x] Template-based layout definitions
+  - [x] Game, standings, news, weather layouts
+  - [x] Responsive design for different screen sizes
 - **Estimate**: 6 hours
 
 ## Phase 5: Core Features (P1/P2 Tasks)
