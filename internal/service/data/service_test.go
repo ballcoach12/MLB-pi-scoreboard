@@ -677,7 +677,7 @@ func testComprehensiveCoverage(t *testing.T) {
 
 	// Enable RSS fallback for this test
 	config.EnableRSSFallback = true
-	
+
 	service := data.NewService(mlbClient, rssClient, weatherClient, config, logger)
 	ctx := context.Background()
 
@@ -745,7 +745,7 @@ func testComprehensiveCoverage(t *testing.T) {
 			Country   string  `json:"country"`
 		}{} // Empty location
 		serviceNoLocation := data.NewService(mlbClient, rssClient, weatherClient, configNoLocation, logger)
-		
+
 		_, err = serviceNoLocation.GetCurrentWeather(ctx)
 		if err != nil {
 			t.Log("GetCurrentWeather with empty location may fail, which is expected")
@@ -874,7 +874,7 @@ func testComprehensiveCoverage(t *testing.T) {
 	t.Run("FinalEdgeCases", func(t *testing.T) {
 		// Test GetGamesByDate with specific dates
 		specificDate := time.Date(2024, 10, 15, 0, 0, 0, 0, time.UTC)
-		
+
 		// Add game for specific date
 		specificGame := fixtures.TestGames[0]
 		specificGame.ID = "specific-date-game"
@@ -892,7 +892,7 @@ func testComprehensiveCoverage(t *testing.T) {
 
 		// Test with no weather client for getGameWithoutWeather path
 		serviceNoWeather := data.NewService(mlbClient, rssClient, nil, config, logger)
-		
+
 		game, err := serviceNoWeather.GetLiveGame(ctx, specificGame.ID)
 		if err != nil {
 			t.Fatalf("GetLiveGame should work without weather client: %v", err)
@@ -961,7 +961,7 @@ func testComprehensiveCoverage(t *testing.T) {
 		targetConfig := data.DefaultConfig()
 		targetConfig.CacheGameData = true
 		targetConfig.EnableRSSFallback = false // Disable to test different paths
-		
+
 		targetService := data.NewService(mlbClient, rssClient, weatherClient, targetConfig, logger)
 
 		// Clear any previous errors
@@ -1028,7 +1028,7 @@ func testComprehensiveCoverage(t *testing.T) {
 
 		// Reset and test successful team news
 		rssClient.ClearErrors()
-		
+
 		// Add team-specific news
 		rssClient.AddNewsItem(models.NewsItem{
 			Title:   "Yankees Trade News",
@@ -1048,7 +1048,7 @@ func testComprehensiveCoverage(t *testing.T) {
 
 		// Test getGamesFromRSS path more thoroughly by forcing RSS usage
 		mlbClient.SetMethodError("GetSchedule", &mocks.MockError{
-			Code:    "MLB_API_ERROR", 
+			Code:    "MLB_API_ERROR",
 			Message: "MLB API down",
 		})
 
@@ -1132,7 +1132,7 @@ func testComprehensiveCoverage(t *testing.T) {
 
 		// Test getGameWithoutWeather path by calling GetLiveGame with no weather client
 		serviceNoWeatherClient := data.NewService(mlbClient, rssClient, nil, finalConfig, logger)
-		
+
 		gameResult, err := serviceNoWeatherClient.GetLiveGame(ctx, "no-mapping-game")
 		if err != nil {
 			t.Fatalf("GetLiveGame should work without weather client: %v", err)
