@@ -107,11 +107,53 @@ func NewService(
 func (s *Service) GetTodaysGames(ctx context.Context) ([]models.Game, error) {
 	s.logger.Debug("Fetching today's games")
 
+	// Check cache first if enabled
+	if s.config.CacheGameData {
+		cacheTTL := s.config.CacheTTL
+		if cacheTTL <= 0 {
+			cacheTTL = s.config.GameUpdateInterval // fallback to default
+		}
+		if time.Since(s.lastGameUpdate) < cacheTTL {
+			s.cacheMutex.RLock()
+			cachedGames := make([]models.Game, 0, len(s.gameCache))
+			today := time.Now().Format("2006-01-02")
+			for _, game := range s.gameCache {
+				if game.Date.Format("2006-01-02") == today {
+					cachedGames = append(cachedGames, *game)
+				}
+			}
+			s.cacheMutex.RUnlock()
+
+			if len(cachedGames) > 0 {
+				s.logger.Debug("Returning cached today's games: %d games", len(cachedGames))
+				return cachedGames, nil
+			}
+		}
+	}
+
 	// Try MLB API first (use GetSchedule with today's date)
 	today := time.Now()
 	games, err := s.mlbClient.GetSchedule(ctx, today)
 	if err != nil {
 		s.logger.Error("MLB API failed: %v", err)
+
+		// Check for cached data first
+		if s.config.CacheGameData {
+			s.cacheMutex.RLock()
+			cachedGames := make([]models.Game, 0, len(s.gameCache))
+			todayStr := today.Format("2006-01-02")
+			for _, game := range s.gameCache {
+				if game.Date.Format("2006-01-02") == todayStr {
+					cachedGames = append(cachedGames, *game)
+				}
+			}
+			s.cacheMutex.RUnlock()
+
+			if len(cachedGames) > 0 {
+				s.logger.Warn("Returning cached games due to API failure")
+				return cachedGames, nil
+			}
+		}
 
 		// If RSS fallback is enabled, try RSS feeds
 		if s.config.EnableRSSFallback {
@@ -249,7 +291,11 @@ func (s *Service) GetMLBNews(ctx context.Context, limit int) ([]models.NewsItem,
 
 	// Check cache first
 	if s.config.CacheNewsData && len(s.newsCache) > 0 {
-		if time.Since(s.lastNewsUpdate) < s.config.NewsUpdateInterval {
+		cacheTTL := s.config.CacheTTL
+		if cacheTTL <= 0 {
+			cacheTTL = s.config.NewsUpdateInterval // fallback to default
+		}
+		if time.Since(s.lastNewsUpdate) < cacheTTL {
 			s.logger.Debug("Returning cached news data")
 			return s.limitNews(s.newsCache, limit), nil
 		}

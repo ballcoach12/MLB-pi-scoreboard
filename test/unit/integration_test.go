@@ -176,9 +176,12 @@ func testErrorRecovery(t *testing.T) {
 
 	config := data.DefaultConfig()
 	config.CacheGameData = true
+	config.EnableRSSFallback = false       // Disable to test pure cache behavior
+	config.CacheTTL = 1 * time.Millisecond // Very short TTL to force API calls
 
 	// Add some data to cache first
 	testGame := fixtures.TestGames[0]
+	testGame.Date = time.Now() // Set to today's date
 	mlbClient.AddGame(testGame)
 
 	service := data.NewService(mlbClient, rssClient, weatherClient, config, logger)
@@ -189,6 +192,9 @@ func testErrorRecovery(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Initial GetTodaysGames failed: %v", err)
 	}
+
+	// Wait for cache to expire so the next call will hit the API
+	time.Sleep(5 * time.Millisecond)
 
 	// Now simulate API failure
 	mlbError := &mocks.MockError{Code: "API_DOWN", Message: "MLB API unavailable"}
