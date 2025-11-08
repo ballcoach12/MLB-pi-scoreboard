@@ -6,7 +6,6 @@ import (
 	"sync"
 	"time"
 
-	"mlb-led-scoreboard/internal/api/mlb"
 	"mlb-led-scoreboard/internal/api/rss"
 	"mlb-led-scoreboard/internal/api/weather"
 	"mlb-led-scoreboard/internal/errors"
@@ -15,9 +14,9 @@ import (
 
 // Service provides unified data access with fallback capabilities
 type Service struct {
-	mlbClient     *mlb.Client
-	rssClient     *rss.Client
-	weatherClient *weather.Client
+	mlbClient     MLBClient
+	rssClient     RSSClient
+	weatherClient WeatherClient
 
 	logger Logger
 
@@ -87,9 +86,9 @@ func DefaultConfig() Config {
 
 // NewService creates a new data orchestration service
 func NewService(
-	mlbClient *mlb.Client,
-	rssClient *rss.Client,
-	weatherClient *weather.Client,
+	mlbClient MLBClient,
+	rssClient RSSClient,
+	weatherClient WeatherClient,
 	config Config,
 	logger Logger,
 ) *Service {
@@ -128,8 +127,10 @@ func (s *Service) GetTodaysGames(ctx context.Context) ([]models.Game, error) {
 		s.cacheGames(games)
 	}
 
-	// Enhance games with weather data
-	s.enhanceGamesWithWeather(ctx, games)
+	// Enhance games with weather data (skip if weather client is unavailable)
+	if s.weatherClient != nil {
+		s.enhanceGamesWithWeather(ctx, games)
+	}
 
 	s.lastGameUpdate = time.Now()
 	s.logger.Debug("Retrieved %d games from MLB API", len(games))
@@ -162,6 +163,22 @@ func (s *Service) GetGamesByDate(ctx context.Context, date time.Time) ([]models.
 
 // GetLiveGame retrieves live game data with real-time updates
 func (s *Service) GetLiveGame(ctx context.Context, gameID string) (*models.Game, error) {
+	// Get game data without weather enhancement first
+	game, err := s.getGameWithoutWeather(ctx, gameID)
+	if err != nil {
+		return nil, err
+	}
+
+	// Enhance with weather data (skip if weather client is unavailable)
+	if s.weatherClient != nil {
+		s.enhanceGameWithWeather(ctx, game)
+	}
+
+	return game, nil
+}
+
+// getGameWithoutWeather retrieves game data without weather enhancement to avoid recursion
+func (s *Service) getGameWithoutWeather(ctx context.Context, gameID string) (*models.Game, error) {
 	s.logger.Debug("Fetching live game data: %s", gameID)
 
 	// Check cache first for recent data
@@ -193,9 +210,6 @@ func (s *Service) GetLiveGame(ctx context.Context, gameID string) (*models.Game,
 	if s.config.CacheGameData {
 		s.cacheGame(&game)
 	}
-
-	// Enhance with weather data
-	s.enhanceGameWithWeather(ctx, &game)
 
 	s.logger.Debug("Retrieved live game data: %s", gameID)
 
@@ -343,8 +357,8 @@ func (s *Service) GetCurrentWeather(ctx context.Context) (*models.WeatherData, e
 func (s *Service) GetGameWeather(ctx context.Context, gameID string) (*models.WeatherData, error) {
 	s.logger.Debug("Fetching weather for game: %s", gameID)
 
-	// Get game details first to determine venue
-	game, err := s.GetLiveGame(ctx, gameID)
+	// Get game details first to determine venue - use internal method to avoid recursion
+	game, err := s.getGameWithoutWeather(ctx, gameID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get game details: %w", err)
 	}
