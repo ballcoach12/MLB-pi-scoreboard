@@ -231,19 +231,19 @@ func (r *GameRenderer) renderLiveGame(game *Game) error {
 
 	// Use small font for everything to save space
 	selectedFont := r.smallFont
-	
+
 	// Build the score components
 	scoreMiddle := fmt.Sprintf("%d-%d", game.AwayScore, game.HomeScore)
-	
+
 	// Measure each component
 	awayWidth, _ := selectedFont.MeasureString(awayAbbrev)
 	scoreWidth, _ := selectedFont.MeasureString(scoreMiddle)
 	homeWidth, _ := selectedFont.MeasureString(homeAbbrev)
-	
+
 	// Use 4 pixel gap between components
 	gap := 4
 	totalWidth := awayWidth + gap + scoreWidth + gap + homeWidth
-	
+
 	// Start position - center if it fits, otherwise left-align
 	startX := 1
 	if totalWidth <= width-2 {
@@ -252,22 +252,22 @@ func (r *GameRenderer) renderLiveGame(game *Game) error {
 			startX = 1
 		}
 	}
-	
+
 	// Draw each component with minimal gaps
 	currentX := startX
-	
+
 	err := r.canvas.DrawText(awayAbbrev, currentX, 2, r.config.Colors.Score, selectedFont)
 	if err != nil {
 		return fmt.Errorf("failed to draw away team: %w", err)
 	}
 	currentX += awayWidth + gap
-	
+
 	err = r.canvas.DrawText(scoreMiddle, currentX, 2, r.config.Colors.Score, selectedFont)
 	if err != nil {
 		return fmt.Errorf("failed to draw score: %w", err)
 	}
 	currentX += scoreWidth + gap
-	
+
 	err = r.canvas.DrawText(homeAbbrev, currentX, 2, r.config.Colors.Score, selectedFont)
 	if err != nil {
 		return fmt.Errorf("failed to draw home team: %w", err)
@@ -324,19 +324,19 @@ func (r *GameRenderer) renderFinalGame(game *Game) error {
 
 	// Use small font for everything to save space
 	selectedFont := r.smallFont
-	
+
 	// Build the score components (no "F" on first line)
 	scoreMiddle := fmt.Sprintf("%d-%d", game.AwayScore, game.HomeScore)
-	
+
 	// Measure each component
 	awayWidth, _ := selectedFont.MeasureString(awayAbbrev)
 	scoreWidth, _ := selectedFont.MeasureString(scoreMiddle)
 	homeWidth, _ := selectedFont.MeasureString(homeAbbrev)
-	
+
 	// Use 4 pixel gap between components (same as live games now)
 	gap := 4
 	totalWidth := awayWidth + gap + scoreWidth + gap + homeWidth
-	
+
 	// Start position - center if it fits, otherwise left-align
 	startX := 1
 	if totalWidth <= width-2 {
@@ -345,22 +345,22 @@ func (r *GameRenderer) renderFinalGame(game *Game) error {
 			startX = 1
 		}
 	}
-	
+
 	// Draw each component with minimal gaps
 	currentX := startX
-	
+
 	err := r.canvas.DrawText(awayAbbrev, currentX, 2, r.config.Colors.Score, selectedFont)
 	if err != nil {
 		return fmt.Errorf("failed to draw away team: %w", err)
 	}
 	currentX += awayWidth + gap
-	
+
 	err = r.canvas.DrawText(scoreMiddle, currentX, 2, r.config.Colors.Score, selectedFont)
 	if err != nil {
 		return fmt.Errorf("failed to draw score: %w", err)
 	}
 	currentX += scoreWidth + gap
-	
+
 	err = r.canvas.DrawText(homeAbbrev, currentX, 2, r.config.Colors.Score, selectedFont)
 	if err != nil {
 		return fmt.Errorf("failed to draw home team: %w", err)
