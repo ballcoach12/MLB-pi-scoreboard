@@ -144,20 +144,26 @@ func (r *GameRenderer) RenderGame(ctx context.Context, game *Game) error {
 		return fmt.Errorf("cannot render nil game")
 	}
 
+	r.logger.Info("!!! RenderGame called for game: %s @ %s (%s) !!!", game.AwayTeam.Abbreviation, game.HomeTeam.Abbreviation, game.Status)
+
 	// Clear the canvas
 	r.canvas.Clear()
 
 	// Choose rendering method based on game status
 	switch game.Status {
 	case "Preview", "Pre-Game", "Warmup":
+		r.logger.Info("!!! Rendering as PreGame !!!")
 		return r.renderPreGame(game)
 	case "Live", "In Progress":
+		r.logger.Info("!!! Rendering as Live !!!")
 		return r.renderLiveGame(game)
 	case "Final", "Game Over":
+		r.logger.Info("!!! Rendering as Final !!!")
 		return r.renderFinalGame(game)
 	case "Postponed", "Cancelled", "Suspended":
 		return r.renderGameStatus(game)
 	default:
+		r.logger.Info("!!! Rendering as Unknown status: %s !!!", game.Status)
 		return r.renderUnknownStatus(game)
 	}
 }
@@ -173,9 +179,9 @@ func (r *GameRenderer) renderPreGame(game *Game) error {
 	matchupText := fmt.Sprintf("%s @ %s", awayAbbrev, homeAbbrev)
 	textWidth, _ := r.font.MeasureString(matchupText)
 
-	// Center the matchup text
+	// Center if it fits, otherwise left-align
 	x := (width - textWidth) / 2
-	if x < 0 {
+	if x < 1 || textWidth > width-2 {
 		x = 1
 	}
 
@@ -189,7 +195,7 @@ func (r *GameRenderer) renderPreGame(game *Game) error {
 		timeText := r.formatGameTime(*game.StartTime)
 		timeWidth, _ := r.font.MeasureString(timeText)
 		x = (width - timeWidth) / 2
-		if x < 0 {
+		if x < 1 || timeWidth > width-2 {
 			x = 1
 		}
 
@@ -203,7 +209,7 @@ func (r *GameRenderer) renderPreGame(game *Game) error {
 	statusText := strings.ToUpper(game.Status)
 	statusWidth, _ := r.smallFont.MeasureString(statusText)
 	x = (width - statusWidth) / 2
-	if x < 0 {
+	if x < 1 || statusWidth > width-2 {
 		x = 1
 	}
 
@@ -219,42 +225,70 @@ func (r *GameRenderer) renderPreGame(game *Game) error {
 func (r *GameRenderer) renderLiveGame(game *Game) error {
 	width := r.display.Width()
 
-	// Top line: Team abbreviations and scores
+	// Top line: Team abbreviations and scores with minimal spacing
 	awayAbbrev := r.getTeamAbbreviation(game.AwayTeam.Name)
 	homeAbbrev := r.getTeamAbbreviation(game.HomeTeam.Name)
 
-	// Format: "NYY 5  BOS 3"
-	scoreText := fmt.Sprintf("%s %d  %s %d",
-		awayAbbrev, game.AwayScore,
-		homeAbbrev, game.HomeScore)
-
-	textWidth, _ := r.font.MeasureString(scoreText)
-	x := (width - textWidth) / 2
-	if x < 0 {
-		x = 1
+	// Use small font for everything to save space
+	selectedFont := r.smallFont
+	
+	// Build the score components
+	scoreMiddle := fmt.Sprintf("%d-%d", game.AwayScore, game.HomeScore)
+	
+	// Measure each component
+	awayWidth, _ := selectedFont.MeasureString(awayAbbrev)
+	scoreWidth, _ := selectedFont.MeasureString(scoreMiddle)
+	homeWidth, _ := selectedFont.MeasureString(homeAbbrev)
+	
+	// Use 4 pixel gap between components
+	gap := 4
+	totalWidth := awayWidth + gap + scoreWidth + gap + homeWidth
+	
+	// Start position - center if it fits, otherwise left-align
+	startX := 1
+	if totalWidth <= width-2 {
+		startX = (width - totalWidth) / 2
+		if startX < 1 {
+			startX = 1
+		}
 	}
-
-	err := r.canvas.DrawText(scoreText, x, 2, r.config.Colors.Score, r.font)
+	
+	// Draw each component with minimal gaps
+	currentX := startX
+	
+	err := r.canvas.DrawText(awayAbbrev, currentX, 2, r.config.Colors.Score, selectedFont)
 	if err != nil {
-		return fmt.Errorf("failed to draw score text: %w", err)
+		return fmt.Errorf("failed to draw away team: %w", err)
+	}
+	currentX += awayWidth + gap
+	
+	err = r.canvas.DrawText(scoreMiddle, currentX, 2, r.config.Colors.Score, selectedFont)
+	if err != nil {
+		return fmt.Errorf("failed to draw score: %w", err)
+	}
+	currentX += scoreWidth + gap
+	
+	err = r.canvas.DrawText(homeAbbrev, currentX, 2, r.config.Colors.Score, selectedFont)
+	if err != nil {
+		return fmt.Errorf("failed to draw home team: %w", err)
 	}
 
 	// Middle line: Inning information
 	if r.config.ShowInnings && game.Inning > 0 {
 		var inningText string
 		if game.TopBottom == "Top" {
-			inningText = fmt.Sprintf("T%d", game.Inning)
+			inningText = fmt.Sprintf("TOP %d", game.Inning)
 		} else {
-			inningText = fmt.Sprintf("B%d", game.Inning)
+			inningText = fmt.Sprintf("BOT %d", game.Inning)
 		}
 
-		inningWidth, _ := r.font.MeasureString(inningText)
-		x = (width - inningWidth) / 2
-		if x < 0 {
-			x = 1
+		inningWidth, _ := r.smallFont.MeasureString(inningText)
+		inningX := (width - inningWidth) / 2
+		if inningX < 0 {
+			inningX = 1
 		}
 
-		err = r.canvas.DrawText(inningText, x, 12, r.config.Colors.Highlight, r.font)
+		err = r.canvas.DrawText(inningText, inningX, 12, r.config.Colors.Highlight, r.smallFont)
 		if err != nil {
 			return fmt.Errorf("failed to draw inning text: %w", err)
 		}
@@ -267,12 +301,12 @@ func (r *GameRenderer) renderLiveGame(game *Game) error {
 	}
 
 	statusWidth, _ := r.smallFont.MeasureString(statusText)
-	x = (width - statusWidth) / 2
-	if x < 0 {
-		x = 1
+	statusX := (width - statusWidth) / 2
+	if statusX < 0 {
+		statusX = 1
 	}
 
-	err = r.canvas.DrawText(statusText, x, 22, r.config.Colors.Status, r.smallFont)
+	err = r.canvas.DrawText(statusText, statusX, 22, r.config.Colors.Status, r.smallFont)
 	if err != nil {
 		return fmt.Errorf("failed to draw status text: %w", err)
 	}
@@ -284,55 +318,68 @@ func (r *GameRenderer) renderLiveGame(game *Game) error {
 func (r *GameRenderer) renderFinalGame(game *Game) error {
 	width := r.display.Width()
 
-	// Top line: Final score with "F" indicator
+	// Top line: Team names and score (same format as live games)
 	awayAbbrev := r.getTeamAbbreviation(game.AwayTeam.Name)
 	homeAbbrev := r.getTeamAbbreviation(game.HomeTeam.Name)
 
-	scoreText := fmt.Sprintf("F: %s %d  %s %d",
-		awayAbbrev, game.AwayScore,
-		homeAbbrev, game.HomeScore)
-
-	textWidth, _ := r.font.MeasureString(scoreText)
-	x := (width - textWidth) / 2
-	if x < 0 {
-		x = 1
+	// Use small font for everything to save space
+	selectedFont := r.smallFont
+	
+	// Build the score components (no "F" on first line)
+	scoreMiddle := fmt.Sprintf("%d-%d", game.AwayScore, game.HomeScore)
+	
+	// Measure each component
+	awayWidth, _ := selectedFont.MeasureString(awayAbbrev)
+	scoreWidth, _ := selectedFont.MeasureString(scoreMiddle)
+	homeWidth, _ := selectedFont.MeasureString(homeAbbrev)
+	
+	// Use 4 pixel gap between components (same as live games now)
+	gap := 4
+	totalWidth := awayWidth + gap + scoreWidth + gap + homeWidth
+	
+	// Start position - center if it fits, otherwise left-align
+	startX := 1
+	if totalWidth <= width-2 {
+		startX = (width - totalWidth) / 2
+		if startX < 1 {
+			startX = 1
+		}
 	}
-
-	err := r.canvas.DrawText(scoreText, x, 2, r.config.Colors.Score, r.font)
+	
+	// Draw each component with minimal gaps
+	currentX := startX
+	
+	err := r.canvas.DrawText(awayAbbrev, currentX, 2, r.config.Colors.Score, selectedFont)
 	if err != nil {
-		return fmt.Errorf("failed to draw final score: %w", err)
+		return fmt.Errorf("failed to draw away team: %w", err)
+	}
+	currentX += awayWidth + gap
+	
+	err = r.canvas.DrawText(scoreMiddle, currentX, 2, r.config.Colors.Score, selectedFont)
+	if err != nil {
+		return fmt.Errorf("failed to draw score: %w", err)
+	}
+	currentX += scoreWidth + gap
+	
+	err = r.canvas.DrawText(homeAbbrev, currentX, 2, r.config.Colors.Score, selectedFont)
+	if err != nil {
+		return fmt.Errorf("failed to draw home team: %w", err)
 	}
 
-	// Middle line: Winning pitcher or game length
-	var middleText string
-	if game.WinningPitcher != "" {
-		middleText = fmt.Sprintf("W: %s", r.shortenName(game.WinningPitcher))
-	} else if game.Inning > 0 {
-		if game.Inning == 9 {
-			middleText = "9 INNINGS"
-		} else {
-			middleText = fmt.Sprintf("%d INNINGS", game.Inning)
-		}
+	// Second line: "FINAL" status
+	finalText := "FINAL"
+	finalWidth, _ := r.smallFont.MeasureString(finalText)
+	finalX := (width - finalWidth) / 2
+	if finalX < 0 {
+		finalX = 1
 	}
 
-	if middleText != "" {
-		middleWidth, _ := r.smallFont.MeasureString(middleText)
-		x = (width - middleWidth) / 2
-		if x < 0 {
-			x = 1
-		}
-
-		err = r.canvas.DrawText(middleText, x, 12, r.config.Colors.Text, r.smallFont)
-		if err != nil {
-			return fmt.Errorf("failed to draw middle text: %w", err)
-		}
-	}
-
-	// Bottom line: Final status
-	err = r.canvas.DrawText("FINAL", (width-30)/2, 22, r.config.Colors.Highlight, r.smallFont)
+	err = r.canvas.DrawText(finalText, finalX, 12, r.config.Colors.Highlight, r.smallFont)
 	if err != nil {
 		return fmt.Errorf("failed to draw final status: %w", err)
 	}
+
+	// Third line: nothing
 
 	return r.display.Show()
 }

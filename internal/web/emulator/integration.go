@@ -56,6 +56,7 @@ func (i *Integrator) SetMode(mode string) {
 func (i *Integrator) CaptureAndPublish(canvas display.Canvas) {
 	i.mu.RLock()
 	if !i.enabled {
+		i.log.Debug("Frame capture called but publishing disabled")
 		i.mu.RUnlock()
 		return
 	}
@@ -71,6 +72,8 @@ func (i *Integrator) CaptureAndPublish(canvas display.Canvas) {
 	seq := i.seqNumber
 	mode := i.mode
 	i.mu.Unlock()
+
+	i.log.Debug("Capturing frame #%d (%dx%d)", seq, w, h)
 
 	frame := NewFrame(w, h, seq, mode, time.Now().UnixMilli())
 
@@ -91,6 +94,8 @@ func (i *Integrator) CaptureAndPublish(canvas display.Canvas) {
 
 	// Publish frame to hub (non-blocking)
 	PublishFrame(frame)
+
+	i.log.Debug("Published frame #%d to hub", seq)
 
 	// Update session frame count if session manager is initialized
 	if sessionManager != nil {

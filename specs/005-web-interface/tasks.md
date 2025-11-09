@@ -31,7 +31,7 @@
 - [ ] T012 Implement `internal/web/backup/format.go` (BackupSnapshot serialization + checksum)
 - [ ] T013 Implement `internal/web/diag/collector.go` system metrics collector
 - [ ] T014 Implement `internal/web/mode/state.go` (ModeState struct + transitions)
-- [ ] T015 Implement `internal/web/config/model.go` (ConfigurationSet struct + validation helpers)
+- [x] T015 Implement `internal/web/config/model.go` (ConfigurationSet struct + validation helpers)
 
 ## Phase 3: User Story 1 - Secure Access to Web Interface (P1)
 Goal: Authenticated access via local creds or Google OAuth.
@@ -70,11 +70,11 @@ Independent Test: Run with flags; browser auto-opens (non-headless); correct mat
 ## Phase 6: User Story 4 - Configuration Management (P2)
 Goal: Modify preferences, display modes, timing, API configurations.
 Independent Test: Update config via endpoint; verify validation; changes persist across restart.
-- [ ] T038 [US4] Implement config GET handler `internal/web/config/handlers_get.go`
-- [ ] T039 [US4] Implement config PUT handler with validation `internal/web/config/handlers_put.go`
-- [ ] T040 [US4] Redact sensitive fields for viewer role `internal/web/config/redact.go`
-- [ ] T041 [US4] Implement config persistence integration `internal/web/config/persistence.go`
-- [ ] T042 [US4] Add audit logging for config updates `internal/web/config/audit.go`
+- [x] T038 [US4] Implement config GET handler `internal/web/config/handlers_get.go`
+- [x] T039 [US4] Implement config PUT handler with validation `internal/web/config/handlers_put.go`
+- [x] T040 [US4] Redact sensitive fields for viewer role `internal/web/config/redact.go`
+- [x] T041 [US4] Implement config persistence integration `internal/web/config/persistence.go`
+- [x] T042 [US4] Add audit logging for config updates `internal/web/config/audit.go`
 
 ## Phase 7: User Story 5 - Mode Switching & Control (P2)
 Goal: Switch between display modes; reflect on physical + emulation.

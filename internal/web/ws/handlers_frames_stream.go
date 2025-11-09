@@ -2,6 +2,7 @@ package ws
 
 import (
 	"net/http"
+	"time"
 
 	"mlb-led-scoreboard/internal/logger"
 	"mlb-led-scoreboard/internal/web/emulator"
@@ -31,10 +32,19 @@ func NewFramesStreamHandler(log *logger.Logger) http.HandlerFunc {
 		sessionMgr.IncrementClientCount()
 		defer sessionMgr.DecrementClientCount()
 
+		// Track client metadata
+		clientTracker := emulator.GetClientTracker()
+		clientTracker.Add(id, r.RemoteAddr, r.UserAgent())
+		defer clientTracker.Remove(id)
+
 		// Start ping loop for keepalive
 		stop := make(chan struct{})
 		defer close(stop)
 		conn.StartPingLoop(stop)
+
+		// Start status update ticker (send status every 5 seconds)
+		statusTicker := time.NewTicker(5 * time.Second)
+		defer statusTicker.Stop()
 
 		// Read loop (consume client messages, detect close)
 		done := make(chan struct{})
@@ -45,6 +55,8 @@ func NewFramesStreamHandler(log *logger.Logger) http.HandlerFunc {
 					log.Debug("WebSocket read error (client disconnect): %v", err)
 					return
 				}
+				conn.MarkMessageReceived()
+				clientTracker.UpdateLastSeen(id)
 			}
 		}()
 
@@ -58,6 +70,12 @@ func NewFramesStreamHandler(log *logger.Logger) http.HandlerFunc {
 				}
 				if err := conn.SafeWriteJSON(frame); err != nil {
 					log.Warn("Failed to send frame to client %s: %v", id, err)
+					return
+				}
+			case <-statusTicker.C:
+				// Send connection status update
+				if err := conn.SendHealthStatus(); err != nil {
+					log.Warn("Failed to send status update to client %s: %v", id, err)
 					return
 				}
 			case <-done:

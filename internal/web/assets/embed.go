@@ -1,9 +1,8 @@
 package assets
 
-import "embed"
+import _ "embed"
 
-// Static embeds for WASM/JS/CSS will be added here.
-// Embed static directory (contains a README placeholder until real assets are added)
+// EmulatorHTML contains the embedded LED matrix emulator HTML interface
 //
-//go:embed static
-var StaticFS embed.FS
+//go:embed emulator.html
+var EmulatorHTML []byte

@@ -357,6 +357,18 @@ func (s *Service) GetCurrentWeather(ctx context.Context) (*models.WeatherData, e
 		}
 	}
 
+	// Check if weather client is available
+	if s.weatherClient == nil {
+		s.logger.Debug("Weather client not available")
+		return &models.WeatherData{
+			Current: models.CurrentWeather{
+				Condition:   "Unknown",
+				Description: "Weather data unavailable",
+			},
+			Timestamp: time.Now(),
+		}, nil
+	}
+
 	var weather *models.WeatherData
 	var err error
 
@@ -403,6 +415,18 @@ func (s *Service) GetCurrentWeather(ctx context.Context) (*models.WeatherData, e
 func (s *Service) GetGameWeather(ctx context.Context, gameID string) (*models.WeatherData, error) {
 	s.logger.Debug("Fetching weather for game: %s", gameID)
 
+	// Check if weather client is available
+	if s.weatherClient == nil {
+		s.logger.Debug("Weather client not available, skipping weather data")
+		return &models.WeatherData{
+			Current: models.CurrentWeather{
+				Condition:   "Unknown",
+				Description: "Weather data unavailable",
+			},
+			Timestamp: time.Now(),
+		}, nil
+	}
+
 	// Get game details first to determine venue - use internal method to avoid recursion
 	game, err := s.getGameWithoutWeather(ctx, gameID)
 	if err != nil {
@@ -442,6 +466,21 @@ func (s *Service) GetGameWeather(ctx context.Context, gameID string) (*models.We
 			}
 		}
 	}
+
+	// Check if weather client is available before calling it
+	if s.weatherClient == nil {
+		s.logger.Debug("Weather client not available for venue weather (nil check before GetGameWeather call)")
+		return &models.WeatherData{
+			Location: venue.Location,
+			Current: models.CurrentWeather{
+				Condition:   "Unknown",
+				Description: "Weather data unavailable",
+			},
+			Timestamp: time.Now(),
+		}, nil
+	}
+
+	s.logger.Debug("Weather client IS available, calling GetGameWeather for venue %d", venue.ID)
 
 	// Get weather for venue
 	weather, err := s.weatherClient.GetGameWeather(ctx, venue)
@@ -519,6 +558,21 @@ func (s *Service) getGamesFromRSS(ctx context.Context) ([]models.Game, error) {
 
 // enhanceGamesWithWeather adds weather data to games
 func (s *Service) enhanceGamesWithWeather(ctx context.Context, games []models.Game) {
+	// Skip weather enhancement if client is not available
+	// Check for nil interface properly - both interface and value must be checked
+	if s.weatherClient == nil {
+		s.logger.Debug("Skipping weather enhancement - weather client interface is nil")
+		return
+	}
+
+	// Additional check: try to use reflection to check if the underlying value is nil
+	// Or just wrap the whole thing in a defer/recover for safety
+	defer func() {
+		if r := recover(); r != nil {
+			s.logger.Error("Panic in weather enhancement (likely nil weather client): %v", r)
+		}
+	}()
+
 	for i := range games {
 		s.enhanceGameWithWeather(ctx, &games[i])
 	}

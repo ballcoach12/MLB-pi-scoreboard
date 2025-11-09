@@ -18,6 +18,7 @@ import (
 	"mlb-led-scoreboard/internal/logger"
 	"mlb-led-scoreboard/internal/renderer"
 	"mlb-led-scoreboard/internal/service/data"
+	webConfig "mlb-led-scoreboard/internal/web/config"
 	"mlb-led-scoreboard/internal/web/emulator"
 	"mlb-led-scoreboard/internal/web/http"
 
@@ -31,6 +32,7 @@ func main() {
 	var emulate = flag.Bool("emulate", false, "Start web-based LED matrix emulation server")
 	var matrixSize = flag.String("matrix-size", "64x32", "Matrix size for emulation (32x32, 64x32, 64x64)")
 	var webPort = flag.Int("web-port", 8080, "Web server port for web interface/emulation")
+	var demoMode = flag.Bool("demo", false, "Use mock game data for demonstration (useful in off-season)")
 	flag.Parse()
 
 	// Validate console display requirements
@@ -68,7 +70,7 @@ func main() {
 
 	// Start the application in a goroutine
 	go func() {
-		if err := run(ctx, log, *consoleDisplay, *emulate, *webPort, *matrixSize); err != nil {
+		if err := run(ctx, log, *consoleDisplay, *emulate, *webPort, *matrixSize, *demoMode); err != nil {
 			log.Error("Application error: %v", err)
 			os.Exit(1)
 		}
@@ -81,7 +83,7 @@ func main() {
 }
 
 // run contains the main application logic
-func run(ctx context.Context, log *logger.Logger, consoleDisplay, emulate bool, webPort int, matrixSize string) error {
+func run(ctx context.Context, log *logger.Logger, consoleDisplay, emulate bool, webPort int, matrixSize string, demoMode bool) error {
 	// Initialize configuration service
 	configPath := "configs/config.json"
 	if envPath := os.Getenv("MLB_CONFIG_PATH"); envPath != "" {
@@ -104,9 +106,15 @@ func run(ctx context.Context, log *logger.Logger, consoleDisplay, emulate bool, 
 	// Initialize API clients
 	log.Info("Initializing API clients...")
 
-	// MLB Stats API client
-	mlbConfig := mlb.DefaultConfig()
-	mlbClient := mlb.NewClient(mlbConfig, log.WithComponent("mlb-api"))
+	// MLB Stats API client (or mock client if demo mode enabled)
+	var mlbClient data.MLBClient
+	if demoMode {
+		log.Info("Demo mode enabled - using mock game data")
+		mlbClient = mlb.NewMockMLBClient()
+	} else {
+		mlbConfig := mlb.DefaultConfig()
+		mlbClient = mlb.NewClient(mlbConfig, log.WithComponent("mlb-api"))
+	}
 
 	// RSS client for news and fallback game data
 	rssConfig := rss.DefaultConfig()
@@ -203,8 +211,15 @@ func run(ctx context.Context, log *logger.Logger, consoleDisplay, emulate bool, 
 		displayService.SetFrameHandler(emulator.CaptureFrame)
 		emulator.EnableFramePublishing()
 
-		// Start web server
-		webServer := http.NewServer(webPort, log.WithComponent("web"))
+		// Initialize configuration service for web API
+		webConfigService, err := webConfig.NewService(configPath, log)
+		if err != nil {
+			log.Warn("Failed to initialize config service: %v", err)
+			webConfigService = nil // Continue without config API
+		}
+
+		// Start web server with config service
+		webServer := http.NewServer(webPort, log.WithComponent("web"), webConfigService)
 		if err := webServer.Start(); err != nil {
 			return fmt.Errorf("failed to start web server: %w", err)
 		}
@@ -242,7 +257,13 @@ func run(ctx context.Context, log *logger.Logger, consoleDisplay, emulate bool, 
 		dataConfig.FavoriteTeams = cfg.Teams.Preferred
 	}
 
-	dataService := data.NewService(mlbClient, rssClient, weatherClient, dataConfig, log.WithComponent("data"))
+	// Pass nil interface explicitly if weatherClient is nil to avoid typed-nil interface issue
+	var weatherClientInterface data.WeatherClient
+	if weatherClient != nil {
+		weatherClientInterface = weatherClient
+	}
+
+	dataService := data.NewService(mlbClient, rssClient, weatherClientInterface, dataConfig, log.WithComponent("data"))
 	log.Info("Data service initialized with MLB API, RSS feeds, and weather support")
 
 	// Initialize renderer service

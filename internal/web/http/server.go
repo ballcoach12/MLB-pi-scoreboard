@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"mlb-led-scoreboard/internal/logger"
+	"mlb-led-scoreboard/internal/web/assets"
+	"mlb-led-scoreboard/internal/web/config"
 	"mlb-led-scoreboard/internal/web/ws"
 )
 
@@ -18,7 +20,8 @@ type Server struct {
 }
 
 // NewServer constructs a new HTTP server on the given port.
-func NewServer(port int, log *logger.Logger) *Server {
+// Pass nil for configService if configuration API is not needed.
+func NewServer(port int, log *logger.Logger, configService *config.Service) *Server {
 	mux := http.NewServeMux()
 
 	if log == nil {
@@ -27,14 +30,30 @@ func NewServer(port int, log *logger.Logger) *Server {
 		log = log.WithComponent("web-server")
 	}
 
-	// Root handler
+	// Root handler - serve LED matrix emulator HTML
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/plain")
-		_, _ = w.Write([]byte("MLB Scoreboard Web Interface\n\nWebSocket Frame Stream: /api/emulation/frames\n"))
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate")
+		_, _ = w.Write(assets.EmulatorHTML)
 	})
 
 	// Register WebSocket frame stream endpoint
 	mux.HandleFunc("/api/emulation/frames", ws.NewFramesStreamHandler(log))
+
+	// Register configuration API endpoints if service provided
+	if configService != nil {
+		mux.HandleFunc("/api/config", func(w http.ResponseWriter, r *http.Request) {
+			switch r.Method {
+			case http.MethodGet:
+				config.NewGetHandler(configService)(w, r)
+			case http.MethodPut:
+				config.NewPutHandler(configService)(w, r)
+			default:
+				http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+			}
+		})
+		log.Info("Configuration API enabled at /api/config")
+	}
 
 	return &Server{
 		mux: mux,

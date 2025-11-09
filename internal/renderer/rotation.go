@@ -248,6 +248,8 @@ func (rm *RotationManager) renderCurrentGame(ctx context.Context) error {
 	currentGame := rm.getCurrentGame()
 	rm.mutex.RUnlock()
 
+	rm.logger.Info("!!! renderCurrentGame called - game is nil: %v !!!", currentGame == nil)
+
 	if currentGame == nil {
 		// No games to show, maybe show a message
 		return rm.renderNoGamesMessage()

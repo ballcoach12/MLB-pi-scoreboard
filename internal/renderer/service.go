@@ -48,9 +48,10 @@ func NewService(
 
 	ctx, cancel := context.WithCancel(context.Background())
 
-	// Create game renderer
+	// Create game renderer - pass the display SERVICE not the underlying display
+	// This ensures the Service's Show() method (with frame handler) is called
 	gameRenderer := NewGameRenderer(
-		displayService.GetDisplay(),
+		displayService, // Pass the service, not displayService.GetDisplay()
 		config.GameRenderer,
 		logger,
 	)
