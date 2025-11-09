@@ -1,0 +1,162 @@
+openapi: 3.0.3
+info:
+  title: MLB Scoreboard Web Interface API
+  version: 0.1.0
+  description: REST & WebSocket endpoints for authentication, configuration, emulation, mode control, diagnostics, and backup/restore.
+servers:
+  - url: http://{host}:{port}
+    variables:
+      host:
+        default: localhost
+      port:
+        default: '8080'
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: session_id
+  schemas:
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username: { type: string }
+        password: { type: string }
+    LoginResponse:
+      type: object
+      properties:
+        userId: { type: string }
+        role: { type: string }
+    Config:
+      type: object
+      properties:
+        version: { type: integer }
+        teamPreferences:
+          type: array
+          items: { type: string }
+        displayMode: { type: string }
+        timing:
+          type: object
+          properties:
+            refreshIntervalMs: { type: integer }
+        apiKeys:
+          type: object
+          additionalProperties: { type: string }
+        logoMode: { type: string }
+    ModeState:
+      type: object
+      properties:
+        currentMode: { type: string }
+        lastChangedAt: { type: string, format: date-time }
+    BackupSnapshot:
+      type: object
+      properties:
+        id: { type: string }
+        createdAt: { type: string, format: date-time }
+        version: { type: integer }
+    DiagnosticStatus:
+      type: object
+      properties:
+        uptimeSeconds: { type: integer }
+        cpuPercent: { type: number }
+        memMB: { type: number }
+        activeSessions: { type: integer }
+        emulationClients: { type: integer }
+paths:
+  /auth/login:
+    post:
+      summary: Perform local username/password login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/LoginResponse' } } } }
+        '401': { description: Unauthorized }
+  /auth/logout:
+    post:
+      security: [{ sessionCookie: [] }]
+      summary: Terminate current session
+      responses:
+        '204': { description: No Content }
+  /auth/oauth/google/start:
+    get:
+      summary: Begin Google OAuth flow
+      responses:
+        '302': { description: Redirect to provider }
+  /auth/oauth/google/callback:
+    get:
+      summary: OAuth callback handler
+      responses:
+        '302': { description: Redirect to UI on success }
+  /sessions/me:
+    get:
+      security: [{ sessionCookie: [] }]
+      summary: Get current session info
+      responses:
+        '200': { description: OK }
+  /config:
+    get:
+      security: [{ sessionCookie: [] }]
+      summary: Get active configuration
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Config' } } } }
+    put:
+      security: [{ sessionCookie: [] }]
+      summary: Update configuration
+      responses:
+        '200': { description: Updated }
+  /mode:
+    get:
+      security: [{ sessionCookie: [] }]
+      summary: Get current mode state
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ModeState' } } } }
+    post:
+      security: [{ sessionCookie: [] }]
+      summary: Switch mode
+      responses:
+        '200': { description: Mode switched }
+  /emulation/session:
+    post:
+      security: [{ sessionCookie: [] }]
+      summary: Start emulation session (if not active)
+      responses:
+        '201': { description: Created }
+    delete:
+      security: [{ sessionCookie: [] }]
+      summary: Stop emulation session
+      responses:
+        '204': { description: Stopped }
+  /diagnostics/status:
+    get:
+      security: [{ sessionCookie: [] }]
+      summary: Get runtime diagnostic status
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/DiagnosticStatus' } } } }
+  /backups:
+    get:
+      security: [{ sessionCookie: [] }]
+      summary: List backups
+      responses:
+        '200': { description: OK }
+    post:
+      security: [{ sessionCookie: [] }]
+      summary: Create backup snapshot
+      responses:
+        '201': { description: Created }
+  /backups/{id}:
+    post:
+      security: [{ sessionCookie: [] }]
+      summary: Restore backup snapshot
+      responses:
+        '202': { description: Restore initiated }
+  /frames/stream (WebSocket):
+    get:
+      summary: WebSocket endpoint for real-time frame stream
+      responses:
+        '101': { description: Switching Protocols }
+
+security: []

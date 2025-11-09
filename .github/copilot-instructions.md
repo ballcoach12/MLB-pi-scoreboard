@@ -3,6 +3,7 @@
 Auto-generated from all feature plans. Last updated: 2025-11-02
 
 ## Active Technologies
+- Go 1.21+ (existing project) (001-mlb-led-scoreboard)
 
 - Go 1.21+ (001-mlb-led-scoreboard)
 - LED Matrix Hardware (go-rpi-rgb-led-matrix bindings)
@@ -52,6 +53,7 @@ Go 1.21+: Follow standard conventions
 - Logo configuration via DisplayConfig.LogoConfig field
 
 ## Recent Changes
+- 001-mlb-led-scoreboard: Added Go 1.21+ (existing project)
 - 001-mlb-led-scoreboard: Added team logo display system with ASCII art patterns, configurable display modes (ASCII/abbreviation/disabled), and integration across LED matrix and console display modes
 
 <!-- MANUAL ADDITIONS START -->

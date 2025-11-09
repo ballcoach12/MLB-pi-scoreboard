@@ -18,6 +18,8 @@ import (
 	"mlb-led-scoreboard/internal/logger"
 	"mlb-led-scoreboard/internal/renderer"
 	"mlb-led-scoreboard/internal/service/data"
+	"mlb-led-scoreboard/internal/web/emulator"
+	"mlb-led-scoreboard/internal/web/http"
 
 	"golang.org/x/term"
 )
@@ -25,6 +27,10 @@ import (
 func main() {
 	// Parse command line flags
 	var consoleDisplay = flag.Bool("console-display", false, "Enable console LED matrix display in terminal")
+	// Web/Emulation feature flags (005-web-interface)
+	var emulate = flag.Bool("emulate", false, "Start web-based LED matrix emulation server")
+	var matrixSize = flag.String("matrix-size", "64x32", "Matrix size for emulation (32x32, 64x32, 64x64)")
+	var webPort = flag.Int("web-port", 8080, "Web server port for web interface/emulation")
 	flag.Parse()
 
 	// Validate console display requirements
@@ -48,6 +54,9 @@ func main() {
 	if *consoleDisplay {
 		log.Info("Console display mode enabled - LED matrix will be displayed in terminal")
 	}
+	if *emulate {
+		log.Info("Emulation mode requested via flag --emulate (web port=%d, matrix-size=%s)", *webPort, *matrixSize)
+	}
 
 	// Create context that will be cancelled on interrupt signals
 	ctx, cancel := context.WithCancel(context.Background())
@@ -59,7 +68,7 @@ func main() {
 
 	// Start the application in a goroutine
 	go func() {
-		if err := run(ctx, log, *consoleDisplay); err != nil {
+		if err := run(ctx, log, *consoleDisplay, *emulate, *webPort, *matrixSize); err != nil {
 			log.Error("Application error: %v", err)
 			os.Exit(1)
 		}
@@ -72,7 +81,7 @@ func main() {
 }
 
 // run contains the main application logic
-func run(ctx context.Context, log *logger.Logger, consoleDisplay bool) error {
+func run(ctx context.Context, log *logger.Logger, consoleDisplay, emulate bool, webPort int, matrixSize string) error {
 	// Initialize configuration service
 	configPath := "configs/config.json"
 	if envPath := os.Getenv("MLB_CONFIG_PATH"); envPath != "" {
@@ -130,9 +139,25 @@ func run(ctx context.Context, log *logger.Logger, consoleDisplay bool) error {
 	// Initialize display service
 	log.Info("Initializing display system...")
 
+	// Determine matrix dimensions (prioritize --matrix-size flag when --emulate is set)
+	matrixWidth := cfg.Hardware.MatrixWidth
+	matrixHeight := cfg.Hardware.MatrixHeight
+	if emulate {
+		parsedSize, err := emulator.ParseMatrixSize(matrixSize)
+		if err != nil {
+			return fmt.Errorf("invalid matrix size: %w", err)
+		}
+		matrixWidth = parsedSize.Width
+		matrixHeight = parsedSize.Height
+		// Only log if different from config or if explicitly provided
+		if matrixWidth != cfg.Hardware.MatrixWidth || matrixHeight != cfg.Hardware.MatrixHeight {
+			log.Info(fmt.Sprintf("Using matrix size from --matrix-size flag: %dx%d", matrixWidth, matrixHeight))
+		}
+	}
+
 	displayConfig := display.DisplayConfig{
-		Width:         cfg.Hardware.MatrixWidth,
-		Height:        cfg.Hardware.MatrixHeight,
+		Width:         matrixWidth,
+		Height:        matrixHeight,
 		Emulation:     cfg.Hardware.Emulation,
 		Brightness:    100,                  // Default brightness
 		EmulationFile: "display_output.png", // For emulation mode
@@ -161,6 +186,53 @@ func run(ctx context.Context, log *logger.Logger, consoleDisplay bool) error {
 		log.Info("Display service initialized in emulation mode - output to PNG files")
 	} else {
 		log.Info("Display service initialized for hardware LED matrix")
+	}
+
+	// Initialize web emulation if --emulate flag is set
+	if emulate {
+		log.Info("Initializing web-based LED matrix emulation...")
+
+		// Initialize session manager and mode indicator
+		emulator.InitSessionManager(matrixWidth, matrixHeight, log.WithComponent("emulator"))
+		modeIndicator := emulator.NewModeIndicator(true, !cfg.Hardware.Emulation, log.WithComponent("emulator"))
+
+		emulator.InitHub(log.WithComponent("emulator"))
+		emulator.InitIntegrator(log.WithComponent("emulator"))
+
+		// Register frame capture callback
+		displayService.SetFrameHandler(emulator.CaptureFrame)
+		emulator.EnableFramePublishing()
+
+		// Start web server
+		webServer := http.NewServer(webPort, log.WithComponent("web"))
+		if err := webServer.Start(); err != nil {
+			return fmt.Errorf("failed to start web server: %w", err)
+		}
+
+		// Register cleanup on context cancellation
+		sessionMgr := emulator.GetSessionManager()
+		go func() {
+			<-ctx.Done()
+			log.Info("Shutting down emulation session...")
+			sessionMgr.Terminate()
+			shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			webServer.Shutdown(shutdownCtx)
+		}()
+
+		// Display startup information with nice formatting
+		currentMatrixSize := emulator.MatrixSize{Width: matrixWidth, Height: matrixHeight}
+		emulator.LogStartupInfo(log, webPort, currentMatrixSize)
+
+		// Log mode indicator status
+		log.Info("Mode: %s", modeIndicator.FormatStatusLine())
+
+		// Auto-launch browser (non-blocking, log error if it fails)
+		emulatorURL := emulator.GetEmulatorURL(webPort)
+		if err := emulator.LaunchBrowser(emulatorURL, log); err != nil {
+			log.Warn("Could not auto-launch browser: %v", err)
+			log.Info("Please manually open: %s", emulatorURL)
+		}
 	}
 
 	// Initialize data orchestration service

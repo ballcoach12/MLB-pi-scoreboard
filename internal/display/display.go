@@ -146,11 +146,12 @@ func DefaultDisplayConfig() DisplayConfig {
 
 // Service represents the display management service
 type Service struct {
-	display Display
-	config  DisplayConfig
-	logger  Logger
-	ctx     context.Context
-	cancel  context.CancelFunc
+	display      Display
+	config       DisplayConfig
+	logger       Logger
+	ctx          context.Context
+	cancel       context.CancelFunc
+	frameHandler func(Canvas) // Callback hook for frame capture
 }
 
 // Logger interface for display service
@@ -222,7 +223,20 @@ func (s *Service) Show() error {
 	if s.display == nil {
 		return ErrDisplayNotInitialized
 	}
-	return s.display.Show()
+	err := s.display.Show()
+
+	// After successful display update, invoke frame handler if registered
+	if err == nil && s.frameHandler != nil {
+		s.frameHandler(s.display.GetCanvas())
+	}
+
+	return err
+}
+
+// SetFrameHandler registers a callback to be invoked after each successful Show().
+// Used for web emulation frame capture without creating import cycles.
+func (s *Service) SetFrameHandler(handler func(Canvas)) {
+	s.frameHandler = handler
 }
 
 // SetBrightness adjusts display brightness
