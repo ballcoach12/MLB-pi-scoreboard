@@ -333,12 +333,12 @@ func (sr *ScoreRenderer) formatInningDisplay(inning int, half string) string {
 		return fmt.Sprintf("Inning %d", inning)
 	}
 
-	halfText := "Top"
+	halfSymbol := "▲" // Top of inning (triangle up)
 	if half == "bottom" || half == "Bottom" {
-		halfText = "Bot"
+		halfSymbol = "▼" // Bottom of inning (triangle down)
 	}
 
-	return fmt.Sprintf("%s %d", halfText, inning)
+	return fmt.Sprintf("%s %d", halfSymbol, inning)
 }
 
 // CalculateScoreboardHeight returns the height needed for full scoreboard

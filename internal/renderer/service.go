@@ -213,13 +213,16 @@ func (s *Service) convertModelGame(modelGame models.Game) *Game {
 			Name:         modelGame.AwayTeam.Name,
 			Abbreviation: modelGame.AwayTeam.Abbreviation,
 		},
-		HomeScore: modelGame.Score.Home,
-		AwayScore: modelGame.Score.Away,
-		Inning:    modelGame.Inning,
-		TopBottom: modelGame.InningHalf,
-		Balls:     modelGame.AtBat.Count.Balls,
-		Strikes:   modelGame.AtBat.Count.Strikes,
-		Outs:      modelGame.AtBat.Outs,
+		HomeScore:      modelGame.Score.Home,
+		AwayScore:      modelGame.Score.Away,
+		Inning:         modelGame.Inning,
+		TopBottom:      modelGame.InningHalf,
+		Balls:          modelGame.AtBat.Count.Balls,
+		Strikes:        modelGame.AtBat.Count.Strikes,
+		Outs:           modelGame.AtBat.Outs,
+		RunnerOnFirst:  modelGame.AtBat.Bases.First,
+		RunnerOnSecond: modelGame.AtBat.Bases.Second,
+		RunnerOnThird:  modelGame.AtBat.Bases.Third,
 	}
 
 	return game
