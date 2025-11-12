@@ -159,7 +159,7 @@ func run(ctx context.Context, log *logger.Logger, consoleDisplay, emulate bool, 
 		matrixHeight = parsedSize.Height
 		// Only log if different from config or if explicitly provided
 		if matrixWidth != cfg.Hardware.MatrixWidth || matrixHeight != cfg.Hardware.MatrixHeight {
-			log.Info(fmt.Sprintf("Using matrix size from --matrix-size flag: %dx%d", matrixWidth, matrixHeight))
+			log.Info("Using matrix size from --matrix-size flag: %dx%d", matrixWidth, matrixHeight)
 		}
 	}
 

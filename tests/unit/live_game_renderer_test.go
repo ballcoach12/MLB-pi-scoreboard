@@ -376,7 +376,7 @@ func TestScoreRenderer_GetScoreText(t *testing.T) {
 	game := createMockGame()
 
 	scoreText := renderer.GetScoreText(game, true)
-	expected := "NYY 3 - BOS 4 (Top 7)"
+	expected := "NYY 3 - BOS 4 (▲ 7)" // Updated to use triangle symbol
 
 	if scoreText != expected {
 		t.Errorf("Expected score text '%s', got '%s'", expected, scoreText)

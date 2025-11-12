@@ -144,9 +144,9 @@ func (al *AuditLogger) logEntry(entry *AuditEntry) {
 
 	// Log at appropriate level
 	if entry.Success {
-		al.log.Info(msg)
+		al.log.Info("%s", msg)
 	} else {
-		al.log.Warn(msg)
+		al.log.Warn("%s", msg)
 	}
 
 	// If there are changes, log them separately as JSON for detailed audit trail

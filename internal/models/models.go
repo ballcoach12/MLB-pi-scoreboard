@@ -320,3 +320,86 @@ type UmpireInfo struct {
 	SecondBase string `json:"second_base"` // Second base umpire
 	ThirdBase  string `json:"third_base"`  // Third base umpire
 }
+
+// Playoff and Series Models
+
+// PlayoffSeries represents a postseason series
+type PlayoffSeries struct {
+	ID           string          `json:"id"`             // Unique series identifier
+	Round        PlayoffRound    `json:"round"`          // Playoff round (Wild Card, Division, Championship, World Series)
+	SeriesStatus SeriesStatus    `json:"series_status"`  // Current series status
+	HomeTeam     Team            `json:"home_team"`      // Higher seed/home advantage team
+	AwayTeam     Team            `json:"away_team"`      // Lower seed/away team
+	Wins         SeriesWins      `json:"wins"`           // Win counts for each team
+	Games        []Game          `json:"games"`          // Games in this series
+	Format       SeriesFormat    `json:"format"`         // Series format (best of 3, 5, 7)
+	StartDate    time.Time       `json:"start_date"`     // Series start date
+	Winner       *Team           `json:"winner"`         // Series winner (if complete)
+	Clinched     bool            `json:"clinched"`       // Whether series is clinched
+	NextSeries   string          `json:"next_series"`    // ID of next series for winner
+	Bracket      BracketPosition `json:"bracket"`        // Position in playoff bracket
+}
+
+// PlayoffRound represents the round of playoffs
+type PlayoffRound string
+
+const (
+	RoundWildCard    PlayoffRound = "Wild Card"
+	RoundDivision    PlayoffRound = "Division Series"
+	RoundChampionship PlayoffRound = "Championship Series"
+	RoundWorldSeries PlayoffRound = "World Series"
+)
+
+// SeriesStatus represents the current state of a series
+type SeriesStatus string
+
+const (
+	SeriesScheduled  SeriesStatus = "Scheduled"
+	SeriesInProgress SeriesStatus = "In Progress"
+	SeriesComplete   SeriesStatus = "Complete"
+	SeriesPostponed  SeriesStatus = "Postponed"
+)
+
+// SeriesWins tracks wins for each team in a series
+type SeriesWins struct {
+	Home int `json:"home"` // Home team wins
+	Away int `json:"away"` // Away team wins
+}
+
+// SeriesFormat defines the series format
+type SeriesFormat string
+
+const (
+	FormatBestOf3 SeriesFormat = "Best of 3"
+	FormatBestOf5 SeriesFormat = "Best of 5"
+	FormatBestOf7 SeriesFormat = "Best of 7"
+)
+
+// BracketPosition represents position in playoff bracket
+type BracketPosition struct {
+	League     string `json:"league"`      // AL or NL
+	Matchup    int    `json:"matchup"`     // Matchup number (1-4 for division series, etc.)
+	SeedHome   int    `json:"seed_home"`   // Home team seed
+	SeedAway   int    `json:"seed_away"`   // Away team seed
+	BracketSlot string `json:"bracket_slot"` // Visual bracket position
+}
+
+// PlayoffBracket represents the complete playoff structure
+type PlayoffBracket struct {
+	Year         int                       `json:"year"`
+	WildCard     map[string][]PlayoffSeries `json:"wild_card"`     // League -> series
+	Division     map[string][]PlayoffSeries `json:"division"`      // League -> series
+	Championship map[string]PlayoffSeries   `json:"championship"`  // League -> series
+	WorldSeries  *PlayoffSeries            `json:"world_series"`  // World Series
+	Updated      time.Time                 `json:"updated"`       // Last update time
+}
+
+// ClinchScenario represents a potential series clinch situation
+type ClinchScenario struct {
+	Team           Team   `json:"team"`
+	WinsNeeded     int    `json:"wins_needed"`      // Wins needed to clinch
+	GamesRemaining int    `json:"games_remaining"`  // Maximum games remaining
+	CanClinchNext  bool   `json:"can_clinch_next"`  // Can clinch in next game
+	MagicNumber    int    `json:"magic_number"`     // Combined wins needed + opponent losses
+	EliminatedDate *time.Time `json:"eliminated_date"` // When team was eliminated (if applicable)
+}

@@ -98,10 +98,57 @@ uninstall: ## Uninstall from system (requires sudo)
 
 # Docker targets
 docker-build: ## Build Docker image
-	docker build -t mlb-led-scoreboard:$(VERSION) .
+	docker build -t mlb-scoreboard:$(VERSION) -f docker/Dockerfile .
 
 docker-run: ## Run in Docker container
-	docker run --rm -it mlb-led-scoreboard:$(VERSION)
+	docker run --rm -it mlb-scoreboard:$(VERSION)
+
+docker-compose-up: ## Start services with docker-compose
+	cd docker && docker-compose up -d
+
+docker-compose-down: ## Stop services with docker-compose
+	cd docker && docker-compose down
+
+# Deployment scripts (new)
+build-all: ## Build for all platforms using build.sh
+	./scripts/build.sh all
+
+build-arm64: ## Build for ARM64 (Pi 4+) using build.sh
+	./scripts/build.sh arm64
+
+build-armv7: ## Build for ARMv7 (Pi 2/3) using build.sh
+	./scripts/build.sh armv7
+
+build-armv6: ## Build for ARMv6 (Pi Zero/1) using build.sh
+	./scripts/build.sh armv6
+
+build-release: ## Build release packages using build.sh
+	./scripts/build.sh release
+
+deploy: ## Deploy to Raspberry Pi (requires REMOTE_HOST env var)
+	@if [ -z "$(REMOTE_HOST)" ]; then \
+		echo "Error: REMOTE_HOST environment variable is required"; \
+		echo "Usage: REMOTE_HOST=raspberrypi.local make deploy"; \
+		exit 1; \
+	fi
+	./scripts/deploy.sh deploy
+
+deploy-status: ## Check deployment status (requires REMOTE_HOST)
+	@if [ -z "$(REMOTE_HOST)" ]; then \
+		echo "Error: REMOTE_HOST environment variable is required"; \
+		exit 1; \
+	fi
+	./scripts/deploy.sh status
+
+deploy-logs: ## View deployment logs (requires REMOTE_HOST)
+	@if [ -z "$(REMOTE_HOST)" ]; then \
+		echo "Error: REMOTE_HOST environment variable is required"; \
+		exit 1; \
+	fi
+	./scripts/deploy.sh logs
+
+create-pi-image: ## Create Raspberry Pi SD card image (requires sudo)
+	sudo ./scripts/create-pi-image.sh
 
 # Maintenance targets
 clean: ## Clean build artifacts
@@ -127,7 +174,8 @@ dev-setup: ## Set up development environment
 	@echo "Development environment setup complete!"
 
 # Release targets
-release: clean test build cross-compile ## Build release artifacts
+release: clean ## Build release artifacts with build.sh
+	./scripts/build.sh release
 	@echo "Release $(VERSION) built successfully"
 	@ls -la $(BUILD_DIR)/
 
