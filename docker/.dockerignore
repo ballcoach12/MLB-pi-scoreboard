@@ -1,0 +1,7 @@
+# Docker configuration
+config/
+logs/
+assets/
+
+# Environment file
+.env

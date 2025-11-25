@@ -1,6 +1,9 @@
 {
   "teams": {
-    "preferred": [],
+    "preferred": [
+      "Braves",
+      "Rangers"
+    ],
     "divisions": [
       "AL East",
       "NL East"
@@ -8,8 +11,8 @@
     "priority": 2
   },
   "display": {
-    "brightness": 80,
-    "scroll_speed": 3,
+    "brightness": 90,
+    "scroll_speed": 4,
     "colors": {
       "primary": "#FFFFFF",
       "secondary": "#00FF00",
@@ -21,7 +24,7 @@
   },
   "rotation": {
     "enabled": true,
-    "live_rate": 10,
+    "live_rate": 12,
     "pregame_rate": 30,
     "final_rate": 60,
     "only_preferred": false,
@@ -50,5 +53,5 @@
     "pwm_bits": 11,
     "emulation": true
   },
-  "updated_at": "2025-11-02T14:35:34.009448388-05:00"
+  "updated_at": "0001-01-01T00:00:00Z"
 }

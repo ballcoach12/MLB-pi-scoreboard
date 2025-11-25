@@ -1,107 +1,136 @@
-# Implementation Plan: MLB LED Scoreboard System with Team Logo Support
+# Implementation Plan: 005 Web Configuration & LED Matrix Emulation Interface
 
-**Branch**: `001-mlb-led-scoreboard` | **Date**: November 2, 2025 | **Spec**: [spec.md](./spec.md)
-**Input**: Feature specification from `/specs/001-mlb-led-scoreboard/spec.md`
+**Branch**: `001-mlb-led-scoreboard` | **Date**: 2025-11-08 | **Spec**: `/specs/005-web-interface/spec.md`
+**Input**: Feature specification from `/specs/005-web-interface/spec.md`
 
 **Note**: This template is filled in by the `/speckit.plan` command. See `.specify/templates/commands/plan.md` for the execution workflow.
 
 ## Summary
 
-Real-time baseball game display system with hardware LED matrix integration, live MLB data feeds, and configurable team logo display. Primary requirement is continuous 24/7 operation displaying live game scores, pregame information, standings, and news with personalized team preferences. Technical approach uses Go with custom MLB StatsAPI client, LED matrix bindings, and multi-mode team logo rendering (ASCII art, abbreviations, or disabled) that works across both LED hardware and console display modes.
+Implement a secure, OAuth/local-auth protected web interface that provides: (1) authentication & session management, (2) pixel‑perfect real‑time LED matrix emulation (browser WASM + WebSocket transport) for monitoring and development, (3) configuration management (team preferences, modes, timing, API keys), (4) mode switching & control, (5) diagnostics & status, and (6) standalone developer emulation via `--emulate` / `--matrix-size` flags. Technical approach will leverage existing Go codebase, add a lightweight embedded HTTP/WebSocket server, a WASM build of display rendering using Ebitengine (subject to feasibility confirmation), and structured REST/JSON endpoints plus a static SPA (framework TBD) with responsive layout.
 
 ## Technical Context
 
-**Language/Version**: Go 1.21+ (established project standard with mature ecosystem)  
-**Primary Dependencies**: go-rpi-rgb-led-matrix (LED hardware), gofeed (RSS), openweathermap-go (weather), net/http (MLB API), freetype-go (fonts), imaging (graphics), golang.org/x/term (console display)  
-**Storage**: JSON configuration files, embedded team logo assets, in-memory data caching  
-**Testing**: Go standard testing, integration tests for hardware/API, visual validation for display output  
-**Target Platform**: Raspberry Pi (hardware mode), Linux/macOS/Windows (emulation/console modes)  
-**Project Type**: Single project - embedded system with multiple display modes  
-**Performance Goals**: <10s live game updates, 30+ FPS LED refresh, <60s startup, 30+ day uptime  
-**Constraints**: LED matrix pixel limitations, API rate limits, 24/7 reliability, network resilience  
-**Scale/Scope**: Personal use device, 30 MLB teams, 162+ game season, multiple display formats (LED matrices 32x32 to 128x64, console terminal)
+**Language/Version**: Go 1.21+ (existing project)  
+**Primary Dependencies**: 
+- HTTP/Router: NEEDS CLARIFICATION (net/http only vs chi vs echo)  
+- WebSocket: gorilla/websocket (de facto, but maintenance status check) OR x/net/websocket (NEEDS CLARIFICATION)  
+- WASM Rendering: Ebitengine (as required by spec)  
+- Auth (OAuth Google): NEEDS CLARIFICATION (golang.org/x/oauth2 vs dedicated lib)  
+- Password auth: bcrypt (golang.org/x/crypto/bcrypt)  
+**Storage**: Local JSON / existing config system for preferences; sessions in memory (initial), optional persistent token store NEEDS CLARIFICATION  
+**Testing**: Go testing framework + added integration tests for WebSocket, auth flows, and config changes; headless WASM tests NEEDS CLARIFICATION  
+**Target Platform**: Raspberry Pi (Linux ARM) + Browser (WASM)  
+**Project Type**: Single monorepo with internal packages; add web subpackages  
+**Performance Goals**: 
+- Emulation frame latency < 200ms server→browser typical, < 3s worst-case sync (SC-002)  
+- Support 10 concurrent browser sessions with negligible CPU impact (<15% additional load) NEEDS CLARIFICATION  
+**Constraints**: Limited Pi resources (memory & CPU); minimize allocations in render path; avoid blocking game data pipelines  
+**Scale/Scope**: Single device, low concurrency (<10 concurrent UI users); future remote access considerations (reverse proxy) NEEDS CLARIFICATION  
+
+### Subsystems
+1. Auth Layer (OAuth + local)  
+2. Session Management & CSRF (if forms) NEEDS CLARIFICATION  
+3. Emulation Frame Publisher (fan-out to WebSocket clients)  
+4. WASM Frontend (canvas pixel renderer + connection status UI)  
+5. Configuration API (CRUD-like semantics on existing config service)  
+6. Mode Control API  
+7. Diagnostics/Health API  
+8. Backup/Restore API (config snapshot)  
+
+### Open Questions / NEEDS CLARIFICATION
+1. Router choice (net/http minimal vs third-party)  
+2. OAuth credential provisioning & secret storage strategy  
+3. Session storage persistence (in-memory only vs file-backed)  
+4. CSRF protection requirement for non-GET endpoints  
+5. Password policy (complexity, rotation?)  
+6. Logging format for web layer (structured? existing logger integration details)  
+7. Frame transport format (raw binary vs base64 PNG vs JSON array of RGB)  
+8. Frame rate target (send only diffs vs full frames)  
+9. Access control granularity (admin vs read-only roles)  
+10. Backup file format (JSON schema versioning)  
+11. Browser caching strategy for WASM & static assets  
+12. Compression (enable gzip/br?)  
+13. TLS termination approach (reverse proxy vs embedded self-signed)  
+14. Automatic browser launch on headless Pi? (fallback behavior)  
+15. Handling simultaneous physical LED + emulation timing conflicts  
+
+### Assumptions (Until Resolved)
+- Use `net/http` + small middleware set for simplicity.  
+- Use gorilla/websocket unless maintenance risk is confirmed high.  
+- Full frame JSON (array of ints or hex) initially; optimize diffing later.  
+- Single admin role; add RBAC later if needed.  
+- In-memory sessions acceptable for first release.  
+- Config backup = versioned JSON file under `config/backup/`.  
+
+### Risks
+- Performance of JSON frame serialization (may need binary proto later).  
+- WASM build size & load time on slower networks.  
+- OAuth complexity (network unavailable) → fallback local auth path.  
+- Reconnection storms if many clients drop simultaneously (need jitter).  
+
+### Mitigations
+- Abstract frame encoder interface.  
+- Lazy-load heavy assets.  
+- Backoff with jitter in reconnect logic.  
+- Health endpoint consumed by diagnostics page & external probes.  
 
 ## Constitution Check
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
-**Initial Status**: ✅ PASS - Constitution template is not configured for this project.
-
-**Post-Design Re-evaluation**: ✅ PASS - Design maintains project standards:
-- Single project structure with clear module separation
-- Uses established Go libraries and patterns
-- Hardware abstraction allows testing without physical devices
-- API integration follows standard HTTP client patterns
-- Team logo system integrates cleanly without breaking changes
-- Configuration-driven behavior with JSON validation
+Constitution file is placeholder; no concrete principles enumerated. After Phase 1 design: All technical choices documented in `research.md`; no unresolved NEEDS CLARIFICATION remain that block implementation. Proceed with provisional PASS. Future amendment required when constitution gains concrete principles (security, test-first, observability) to retro-check compliance.
 
 ## Project Structure
 
 ### Documentation (this feature)
 
 ```text
-specs/001-mlb-led-scoreboard/
-├── plan.md              # This file - Main implementation plan with team logo integration
-├── research.md          # Phase 0 output - Technology choices and team logo design patterns
-├── data-model.md        # Phase 1 output - Entity models including team logos and assets
-├── quickstart.md        # Phase 1 output - Setup guide with logo configuration
-├── contracts/           # Phase 1 output - API interfaces including logo rendering
+specs/[###-feature]/
+├── plan.md              # This file (/speckit.plan command output)
+├── research.md          # Phase 0 output (/speckit.plan command)
+├── data-model.md        # Phase 1 output (/speckit.plan command)
+├── quickstart.md        # Phase 1 output (/speckit.plan command)
+├── contracts/           # Phase 1 output (/speckit.plan command)
 └── tasks.md             # Phase 2 output (/speckit.tasks command - NOT created by /speckit.plan)
 ```
 
 ### Source Code (repository root)
+<!--
+  ACTION REQUIRED: Replace the placeholder tree below with the concrete layout
+  for this feature. Delete unused options and expand the chosen structure with
+  real paths (e.g., apps/admin, packages/something). The delivered plan must
+  not include Option labels.
+-->
 
 ```text
-cmd/                                  # Application entry points
-├── scoreboard/                       # Main scoreboard application
-│   └── main.go                      # Extended with logo configuration flags
-└── pregame-demo/                    # Pregame display demonstration (existing)
-    └── main.go                      
-
-internal/                            # Core application packages
-├── api/                            # External API clients
-│   ├── mlb/                        # MLB StatsAPI client (existing)
-│   ├── rss/                        # RSS feed client (existing)
-│   └── weather/                    # Weather API client (existing)
-├── display/                        # Display system (existing + extended)
-│   ├── display.go                  # Extended DisplayConfig with logo settings
-│   ├── emulated.go                 # Software emulation (existing)
-│   ├── console.go                  # Terminal console display (existing)
-│   └── terminal/                   # Terminal rendering (existing)
-│       ├── capabilities.go         
-│       ├── renderer.go            
-│       ├── buffer.go              
-│       └── logos.go               # NEW: Team logo terminal rendering
-├── models/                         # Data models (existing + extended)
-│   └── team.go                     # Extended with logo fields
-├── assets/                         # NEW: Team logo and visual assets
-│   ├── logos/                      # Team logo definitions
-│   │   ├── ascii_patterns.go       # ASCII art patterns for all 30 MLB teams
-│   │   ├── team_colors.go          # Team color mappings and schemes  
-│   │   └── logo_config.go          # Logo configuration types and validation
-│   └── fonts/                      # Display fonts (existing)
-├── config/                         # Configuration management (existing)
-├── logger/                         # Logging system (existing)
-└── service/                        # Business logic services (existing)
-    ├── data/                       # Data orchestration (existing)
-    └── preferences/                # Team preferences (existing)
-
-tests/                              # Test suites
-├── unit/                          # Unit tests
-│   ├── display/
-│   │   └── logos_test.go          # NEW: Logo rendering unit tests
-│   └── assets/
-│       └── team_logos_test.go     # NEW: Logo asset validation tests
-└── integration/                   # Integration tests  
-    ├── display_test.go            # Existing display tests
-    └── logo_integration_test.go   # NEW: End-to-end logo display tests
-
-configs/                           # Configuration files (existing)
-├── config.json                    # Extended with logo settings
-└── teams.json                     # NEW: Team metadata and preferences
+internal/
+  api/ (existing MLB/weather/rss)
+  web/
+    auth/
+    ws/
+    http/
+    emulator/   (frame encoding, publisher)
+    assets/     (static embedded WASM + JS)
+    configapi/
+    modeapi/
+    diagapi/
+    backup/
+cmd/
+  scoreboard/ (add flags --emulate, --matrix-size, --web-port)
+  ...
+specs/005-web-interface/
+  plan.md
+  research.md
+  data-model.md
+  contracts/
+  quickstart.md
+tests/
+  integration/web/
+  unit/web/
 ```
 
-**Structure Decision**: Single project structure extending existing MLB scoreboard system. Team logo functionality integrates as new assets package with extensions to existing display and configuration systems. Maintains backward compatibility while adding comprehensive logo support across all display modes (LED hardware, console terminal, PNG emulation).
+**Structure Decision**: Extend existing `internal/` with `web` domain folder grouping cohesive subpackages (auth, ws, emulator, api facets). Keeps monolithic simplicity while enforcing separation of concerns. Tests organized under existing test layout with web-specific directories.
 
 ## Complexity Tracking
 
@@ -109,5 +138,4 @@ configs/                           # Configuration files (existing)
 
 | Violation | Why Needed | Simpler Alternative Rejected Because |
 |-----------|------------|-------------------------------------|
-| [e.g., 4th project] | [current need] | [why 3 projects insufficient] |
-| [e.g., Repository pattern] | [specific problem] | [why direct DB access insufficient] |
+| None (pending constitution finalization) | N/A | N/A |

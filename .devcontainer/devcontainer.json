@@ -49,6 +49,7 @@
     "customizations": {
         "vscode": {
             "extensions": [
+                "tinygo.tinygo", // TinyGo support
                 "golang.go",
                 "eamodio.gitlens", // IDE Git information
                 "davidanson.vscode-markdownlint",
@@ -71,6 +72,7 @@
                 // "spikespaz.vscode-smoothtype", // smooth cursor animation
             ],
             "settings": {
+                "terminal.integrated.defaultProfile.linux": "bash",
                 "files.eol": "\n",
                 "editor.formatOnSave": true,
                 "go.buildTags": "",

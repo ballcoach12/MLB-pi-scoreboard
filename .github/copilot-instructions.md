@@ -3,6 +3,9 @@
 Auto-generated from all feature plans. Last updated: 2025-11-02
 
 ## Active Technologies
+- Go 1.21+ (existing project) (001-mlb-led-scoreboard)
+- Documentation and scripts (Markdown, Bash, Go templating) + Existing speckit toolchain, markdown processors, file system operations (007-phase-1-contracts)
+- File system - markdown files in specs directories (007-phase-1-contracts)
 
 - Go 1.21+ (001-mlb-led-scoreboard)
 - LED Matrix Hardware (go-rpi-rgb-led-matrix bindings)
@@ -52,6 +55,8 @@ Go 1.21+: Follow standard conventions
 - Logo configuration via DisplayConfig.LogoConfig field
 
 ## Recent Changes
+- 007-phase-1-contracts: Added Documentation and scripts (Markdown, Bash, Go templating) + Existing speckit toolchain, markdown processors, file system operations
+- 001-mlb-led-scoreboard: Added Go 1.21+ (existing project)
 - 001-mlb-led-scoreboard: Added team logo display system with ASCII art patterns, configurable display modes (ASCII/abbreviation/disabled), and integration across LED matrix and console display modes
 
 <!-- MANUAL ADDITIONS START -->

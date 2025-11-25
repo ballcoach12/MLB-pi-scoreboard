@@ -1,0 +1,56 @@
+{
+  "teams": {
+    "preferred": [
+      "Braves"
+    ],
+    "divisions": [
+      "AL East",
+      "NL East"
+    ],
+    "priority": 2
+  },
+  "display": {
+    "brightness": 90,
+    "scroll_speed": 4,
+    "colors": {
+      "primary": "#FFFFFF",
+      "secondary": "#00FF00",
+      "text": "#FFFFFF",
+      "background": "#000000"
+    },
+    "full_names": false,
+    "time_format": "12h"
+  },
+  "rotation": {
+    "enabled": true,
+    "live_rate": 12,
+    "pregame_rate": 30,
+    "final_rate": 60,
+    "only_preferred": false,
+    "only_live": false
+  },
+  "weather": {
+    "api_key": "",
+    "location": "",
+    "units": "imperial",
+    "show_pregame": false
+  },
+  "news": {
+    "enabled": true,
+    "sources": [
+      "https://www.mlb.com/feeds/news/rss.xml"
+    ],
+    "team_news": true,
+    "mlb_news": true,
+    "countdowns": true
+  },
+  "hardware": {
+    "matrix_width": 64,
+    "matrix_height": 32,
+    "chains": 1,
+    "gpio_mapping": "regular",
+    "pwm_bits": 11,
+    "emulation": true
+  },
+  "updated_at": "2025-11-09T00:00:00Z"
+}

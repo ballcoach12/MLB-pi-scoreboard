@@ -29,10 +29,11 @@ type GameRendererConfig struct {
 	RotationRate time.Duration `json:"rotation_rate"` // How often to switch between games
 
 	// Display preferences
-	ShowLogo       bool `json:"show_logo"`        // Show team logos (when available)
-	ShowInnings    bool `json:"show_innings"`     // Show inning information
-	ScrollLongText bool `json:"scroll_long_text"` // Scroll text that doesn't fit
-	Use12HourTime  bool `json:"use_12h_time"`     // Use 12-hour time format
+	ShowLogo       bool   `json:"show_logo"`        // Show team logos (when available)
+	ShowInnings    bool   `json:"show_innings"`     // Show inning information
+	ScrollLongText bool   `json:"scroll_long_text"` // Scroll text that doesn't fit
+	Use12HourTime  bool   `json:"use_12h_time"`     // Use 12-hour time format
+	DisplayMode    string `json:"display_mode"`     // "compact" or "detailed"
 
 	// Colors
 	Colors ColorConfig `json:"colors"`
@@ -75,6 +76,11 @@ type Game struct {
 	Balls     int
 	Strikes   int
 	Outs      int
+
+	// Base runners
+	RunnerOnFirst  bool
+	RunnerOnSecond bool
+	RunnerOnThird  bool
 
 	// Additional info
 	WinningPitcher string
@@ -144,20 +150,30 @@ func (r *GameRenderer) RenderGame(ctx context.Context, game *Game) error {
 		return fmt.Errorf("cannot render nil game")
 	}
 
+	r.logger.Info("!!! RenderGame called for game: %s @ %s (%s) !!!", game.AwayTeam.Abbreviation, game.HomeTeam.Abbreviation, game.Status)
+
 	// Clear the canvas
 	r.canvas.Clear()
 
 	// Choose rendering method based on game status
 	switch game.Status {
 	case "Preview", "Pre-Game", "Warmup":
+		r.logger.Info("!!! Rendering as PreGame !!!")
 		return r.renderPreGame(game)
 	case "Live", "In Progress":
-		return r.renderLiveGame(game)
+		r.logger.Info("!!! Rendering as Live !!!")
+		// Choose between compact and detailed mode for live games
+		if r.config.DisplayMode == "detailed" {
+			return r.renderLiveGameDetailed(game)
+		}
+		return r.renderLiveGameCompact(game)
 	case "Final", "Game Over":
+		r.logger.Info("!!! Rendering as Final !!!")
 		return r.renderFinalGame(game)
 	case "Postponed", "Cancelled", "Suspended":
 		return r.renderGameStatus(game)
 	default:
+		r.logger.Info("!!! Rendering as Unknown status: %s !!!", game.Status)
 		return r.renderUnknownStatus(game)
 	}
 }
@@ -173,9 +189,9 @@ func (r *GameRenderer) renderPreGame(game *Game) error {
 	matchupText := fmt.Sprintf("%s @ %s", awayAbbrev, homeAbbrev)
 	textWidth, _ := r.font.MeasureString(matchupText)
 
-	// Center the matchup text
+	// Center if it fits, otherwise left-align
 	x := (width - textWidth) / 2
-	if x < 0 {
+	if x < 1 || textWidth > width-2 {
 		x = 1
 	}
 
@@ -189,7 +205,7 @@ func (r *GameRenderer) renderPreGame(game *Game) error {
 		timeText := r.formatGameTime(*game.StartTime)
 		timeWidth, _ := r.font.MeasureString(timeText)
 		x = (width - timeWidth) / 2
-		if x < 0 {
+		if x < 1 || timeWidth > width-2 {
 			x = 1
 		}
 
@@ -203,7 +219,7 @@ func (r *GameRenderer) renderPreGame(game *Game) error {
 	statusText := strings.ToUpper(game.Status)
 	statusWidth, _ := r.smallFont.MeasureString(statusText)
 	x = (width - statusWidth) / 2
-	if x < 0 {
+	if x < 1 || statusWidth > width-2 {
 		x = 1
 	}
 
@@ -215,67 +231,245 @@ func (r *GameRenderer) renderPreGame(game *Game) error {
 	return r.display.Show()
 }
 
-// renderLiveGame renders a game currently in progress
-func (r *GameRenderer) renderLiveGame(game *Game) error {
+// renderLiveGameCompact renders a live game in compact mode (3 lines)
+func (r *GameRenderer) renderLiveGameCompact(game *Game) error {
 	width := r.display.Width()
 
-	// Top line: Team abbreviations and scores
+	// Top line: Team abbreviations and scores with minimal spacing
 	awayAbbrev := r.getTeamAbbreviation(game.AwayTeam.Name)
 	homeAbbrev := r.getTeamAbbreviation(game.HomeTeam.Name)
 
-	// Format: "NYY 5  BOS 3"
-	scoreText := fmt.Sprintf("%s %d  %s %d",
-		awayAbbrev, game.AwayScore,
-		homeAbbrev, game.HomeScore)
+	// Use small font for everything to save space
+	selectedFont := r.smallFont
 
-	textWidth, _ := r.font.MeasureString(scoreText)
-	x := (width - textWidth) / 2
-	if x < 0 {
-		x = 1
+	// Build the score components
+	scoreMiddle := fmt.Sprintf("%d-%d", game.AwayScore, game.HomeScore)
+
+	// Measure each component
+	awayWidth, _ := selectedFont.MeasureString(awayAbbrev)
+	scoreWidth, _ := selectedFont.MeasureString(scoreMiddle)
+	homeWidth, _ := selectedFont.MeasureString(homeAbbrev)
+
+	// Use 4 pixel gap between components
+	gap := 4
+	totalWidth := awayWidth + gap + scoreWidth + gap + homeWidth
+
+	// Start position - center if it fits, otherwise left-align
+	startX := 1
+	if totalWidth <= width-2 {
+		startX = (width - totalWidth) / 2
+		if startX < 1 {
+			startX = 1
+		}
 	}
 
-	err := r.canvas.DrawText(scoreText, x, 2, r.config.Colors.Score, r.font)
+	// Draw each component with minimal gaps
+	currentX := startX
+
+	err := r.canvas.DrawText(awayAbbrev, currentX, 2, r.config.Colors.Score, selectedFont)
 	if err != nil {
-		return fmt.Errorf("failed to draw score text: %w", err)
+		return fmt.Errorf("failed to draw away team: %w", err)
+	}
+	currentX += awayWidth + gap
+
+	err = r.canvas.DrawText(scoreMiddle, currentX, 2, r.config.Colors.Score, selectedFont)
+	if err != nil {
+		return fmt.Errorf("failed to draw score: %w", err)
+	}
+	currentX += scoreWidth + gap
+
+	err = r.canvas.DrawText(homeAbbrev, currentX, 2, r.config.Colors.Score, selectedFont)
+	if err != nil {
+		return fmt.Errorf("failed to draw home team: %w", err)
 	}
 
-	// Middle line: Inning information
+	// Middle line: Inning information with triangle indicator
 	if r.config.ShowInnings && game.Inning > 0 {
-		var inningText string
+		// Draw triangle (up for top, down for bottom)
+		triangleX := (width / 2) - 8 // Position to left of inning number
+		triangleY := 11
+
 		if game.TopBottom == "Top" {
-			inningText = fmt.Sprintf("T%d", game.Inning)
+			r.drawTriangleUp(triangleX, triangleY, r.config.Colors.Highlight)
 		} else {
-			inningText = fmt.Sprintf("B%d", game.Inning)
+			r.drawTriangleDown(triangleX, triangleY, r.config.Colors.Highlight)
 		}
 
-		inningWidth, _ := r.font.MeasureString(inningText)
-		x = (width - inningWidth) / 2
-		if x < 0 {
-			x = 1
-		}
+		// Draw inning number
+		inningText := fmt.Sprintf("%d", game.Inning)
+		inningX := (width / 2) + 2 // Position to right of triangle
 
-		err = r.canvas.DrawText(inningText, x, 12, r.config.Colors.Highlight, r.font)
+		err = r.canvas.DrawText(inningText, inningX, 12, r.config.Colors.Highlight, r.smallFont)
 		if err != nil {
 			return fmt.Errorf("failed to draw inning text: %w", err)
 		}
 	}
 
-	// Bottom line: Status or count information
-	statusText := "LIVE"
-	if game.Balls >= 0 && game.Strikes >= 0 && game.Outs >= 0 {
-		statusText = fmt.Sprintf("%d-%d %dOUT", game.Balls, game.Strikes, game.Outs)
+	// Bottom line: Ball-Strike count on left, outs (squares) in middle, base runners on right
+	// Ball-Strike count
+	if game.Balls >= 0 && game.Strikes >= 0 {
+		countText := fmt.Sprintf("%d-%d", game.Balls, game.Strikes)
+		err = r.canvas.DrawText(countText, 1, 22, r.config.Colors.Status, r.smallFont)
+		if err != nil {
+			return fmt.Errorf("failed to draw count: %w", err)
+		}
 	}
 
-	statusWidth, _ := r.smallFont.MeasureString(statusText)
-	x = (width - statusWidth) / 2
-	if x < 0 {
-		x = 1
+	// Out squares in the middle
+	if game.Outs >= 0 {
+		// Position outs in the middle-left area
+		outsX := 20
+		outsY := 22
+		r.drawOuts(game.Outs, outsX, outsY)
 	}
 
-	err = r.canvas.DrawText(statusText, x, 22, r.config.Colors.Status, r.smallFont)
+	// Draw base runners on the right side of the bottom line
+	basesStartX := width - 20
+	basesStartY := 18
+	r.drawBaseRunners(game, basesStartX, basesStartY)
+
+	return r.display.Show()
+}
+
+// renderLiveGameDetailed renders a live game in detailed scoreboard mode
+func (r *GameRenderer) renderLiveGameDetailed(game *Game) error {
+	width := r.display.Width()
+
+	// Full scoreboard mode layout for live games:
+	// Top section: Column headers (RUNS, HITS, ERR)
+	// Middle section: Away team row, Home team row
+	// Bottom section: Game state (inning, count, outs) and base diamonds
+
+	// Use small font for everything to fit more information
+	selectedFont := r.smallFont
+
+	// Team abbreviations
+	awayAbbrev := r.getTeamAbbreviation(game.AwayTeam.Name)
+	homeAbbrev := r.getTeamAbbreviation(game.HomeTeam.Name)
+
+	// --- TOP SECTION: Column headers ---
+	headerY := 2
+
+	// Draw "RUNS" header
+	err := r.canvas.DrawText("RUNS", 26, headerY, r.config.Colors.Highlight, selectedFont)
 	if err != nil {
-		return fmt.Errorf("failed to draw status text: %w", err)
+		return fmt.Errorf("failed to draw RUNS header: %w", err)
 	}
+
+	// Draw "HITS" header
+	err = r.canvas.DrawText("HITS", 43, headerY, r.config.Colors.Highlight, selectedFont)
+	if err != nil {
+		return fmt.Errorf("failed to draw HITS header: %w", err)
+	}
+
+	// Draw "ERR" header
+	err = r.canvas.DrawText("ERR", 54, headerY, r.config.Colors.Highlight, selectedFont)
+	if err != nil {
+		return fmt.Errorf("failed to draw ERR header: %w", err)
+	}
+
+	// --- MIDDLE SECTION: Team rows ---
+	awayRowY := 10
+	homeRowY := 17
+
+	// Away team row
+	err = r.canvas.DrawText(awayAbbrev, 2, awayRowY, r.config.Colors.Text, selectedFont)
+	if err != nil {
+		return fmt.Errorf("failed to draw away team: %w", err)
+	}
+
+	// Away runs
+	awayRunsText := fmt.Sprintf("%d", game.AwayScore)
+	err = r.canvas.DrawText(awayRunsText, 30, awayRowY, r.config.Colors.Score, selectedFont)
+	if err != nil {
+		return fmt.Errorf("failed to draw away runs: %w", err)
+	}
+
+	// Away hits (mock data - would come from game data)
+	err = r.canvas.DrawText("0", 47, awayRowY, r.config.Colors.Text, selectedFont)
+	if err != nil {
+		return fmt.Errorf("failed to draw away hits: %w", err)
+	}
+
+	// Away errors (mock data)
+	err = r.canvas.DrawText("0", 58, awayRowY, r.config.Colors.Text, selectedFont)
+	if err != nil {
+		return fmt.Errorf("failed to draw away errors: %w", err)
+	}
+
+	// Home team row
+	err = r.canvas.DrawText(homeAbbrev, 2, homeRowY, r.config.Colors.Text, selectedFont)
+	if err != nil {
+		return fmt.Errorf("failed to draw home team: %w", err)
+	}
+
+	// Home runs
+	homeRunsText := fmt.Sprintf("%d", game.HomeScore)
+	err = r.canvas.DrawText(homeRunsText, 30, homeRowY, r.config.Colors.Score, selectedFont)
+	if err != nil {
+		return fmt.Errorf("failed to draw home runs: %w", err)
+	}
+
+	// Home hits (mock data)
+	err = r.canvas.DrawText("1", 47, homeRowY, r.config.Colors.Text, selectedFont)
+	if err != nil {
+		return fmt.Errorf("failed to draw home hits: %w", err)
+	}
+
+	// Home errors (mock data)
+	err = r.canvas.DrawText("1", 58, homeRowY, r.config.Colors.Text, selectedFont)
+	if err != nil {
+		return fmt.Errorf("failed to draw home errors: %w", err)
+	}
+
+	// --- BOTTOM SECTION: Game state info ---
+	bottomY := 26
+
+	// At bat indicator (triangle pointing to batting team)
+	atBatY := awayRowY - 2 // Default to away batting
+	if game.TopBottom == "Bottom" {
+		atBatY = homeRowY - 2
+	}
+	// Draw simple triangle (pointing right): >
+	err = r.canvas.DrawText(">", 1, atBatY, r.config.Colors.Highlight, selectedFont)
+	if err != nil {
+		return fmt.Errorf("failed to draw at-bat indicator: %w", err)
+	}
+
+	// Inning information with triangle
+	triangleX := 2
+	triangleY := bottomY - 1
+
+	if game.TopBottom == "Top" {
+		r.drawTriangleUp(triangleX, triangleY, r.config.Colors.Status)
+	} else {
+		r.drawTriangleDown(triangleX, triangleY, r.config.Colors.Status)
+	}
+
+	inningText := fmt.Sprintf("%d", game.Inning)
+	err = r.canvas.DrawText(inningText, 8, bottomY, r.config.Colors.Status, selectedFont)
+	if err != nil {
+		return fmt.Errorf("failed to draw inning: %w", err)
+	}
+
+	// Ball-Strike count
+	countText := fmt.Sprintf("B%d S%d", game.Balls, game.Strikes)
+	err = r.canvas.DrawText(countText, 12, bottomY, r.config.Colors.Status, selectedFont)
+	if err != nil {
+		return fmt.Errorf("failed to draw count: %w", err)
+	}
+
+	// Out squares
+	if game.Outs >= 0 {
+		outsX := 30
+		outsY := bottomY
+		r.drawOuts(game.Outs, outsX, outsY)
+	}
+
+	// Draw base runners (diamonds on the right side)
+	basesStartX := width - 20
+	basesStartY := 18
+	r.drawBaseRunners(game, basesStartX, basesStartY)
 
 	return r.display.Show()
 }
@@ -284,55 +478,68 @@ func (r *GameRenderer) renderLiveGame(game *Game) error {
 func (r *GameRenderer) renderFinalGame(game *Game) error {
 	width := r.display.Width()
 
-	// Top line: Final score with "F" indicator
+	// Top line: Team names and score (same format as live games)
 	awayAbbrev := r.getTeamAbbreviation(game.AwayTeam.Name)
 	homeAbbrev := r.getTeamAbbreviation(game.HomeTeam.Name)
 
-	scoreText := fmt.Sprintf("F: %s %d  %s %d",
-		awayAbbrev, game.AwayScore,
-		homeAbbrev, game.HomeScore)
+	// Use small font for everything to save space
+	selectedFont := r.smallFont
 
-	textWidth, _ := r.font.MeasureString(scoreText)
-	x := (width - textWidth) / 2
-	if x < 0 {
-		x = 1
+	// Build the score components (no "F" on first line)
+	scoreMiddle := fmt.Sprintf("%d-%d", game.AwayScore, game.HomeScore)
+
+	// Measure each component
+	awayWidth, _ := selectedFont.MeasureString(awayAbbrev)
+	scoreWidth, _ := selectedFont.MeasureString(scoreMiddle)
+	homeWidth, _ := selectedFont.MeasureString(homeAbbrev)
+
+	// Use 4 pixel gap between components (same as live games now)
+	gap := 4
+	totalWidth := awayWidth + gap + scoreWidth + gap + homeWidth
+
+	// Start position - center if it fits, otherwise left-align
+	startX := 1
+	if totalWidth <= width-2 {
+		startX = (width - totalWidth) / 2
+		if startX < 1 {
+			startX = 1
+		}
 	}
 
-	err := r.canvas.DrawText(scoreText, x, 2, r.config.Colors.Score, r.font)
+	// Draw each component with minimal gaps
+	currentX := startX
+
+	err := r.canvas.DrawText(awayAbbrev, currentX, 2, r.config.Colors.Score, selectedFont)
 	if err != nil {
-		return fmt.Errorf("failed to draw final score: %w", err)
+		return fmt.Errorf("failed to draw away team: %w", err)
+	}
+	currentX += awayWidth + gap
+
+	err = r.canvas.DrawText(scoreMiddle, currentX, 2, r.config.Colors.Score, selectedFont)
+	if err != nil {
+		return fmt.Errorf("failed to draw score: %w", err)
+	}
+	currentX += scoreWidth + gap
+
+	err = r.canvas.DrawText(homeAbbrev, currentX, 2, r.config.Colors.Score, selectedFont)
+	if err != nil {
+		return fmt.Errorf("failed to draw home team: %w", err)
 	}
 
-	// Middle line: Winning pitcher or game length
-	var middleText string
-	if game.WinningPitcher != "" {
-		middleText = fmt.Sprintf("W: %s", r.shortenName(game.WinningPitcher))
-	} else if game.Inning > 0 {
-		if game.Inning == 9 {
-			middleText = "9 INNINGS"
-		} else {
-			middleText = fmt.Sprintf("%d INNINGS", game.Inning)
-		}
+	// Second line: "FINAL" status
+	finalText := "FINAL"
+	finalWidth, _ := r.smallFont.MeasureString(finalText)
+	finalX := (width - finalWidth) / 2
+	if finalX < 0 {
+		finalX = 1
 	}
 
-	if middleText != "" {
-		middleWidth, _ := r.smallFont.MeasureString(middleText)
-		x = (width - middleWidth) / 2
-		if x < 0 {
-			x = 1
-		}
-
-		err = r.canvas.DrawText(middleText, x, 12, r.config.Colors.Text, r.smallFont)
-		if err != nil {
-			return fmt.Errorf("failed to draw middle text: %w", err)
-		}
-	}
-
-	// Bottom line: Final status
-	err = r.canvas.DrawText("FINAL", (width-30)/2, 22, r.config.Colors.Highlight, r.smallFont)
+	err = r.canvas.DrawText(finalText, finalX, 12, r.config.Colors.Highlight, r.smallFont)
 	if err != nil {
 		return fmt.Errorf("failed to draw final status: %w", err)
 	}
+
+	// Third line: nothing
 
 	return r.display.Show()
 }
@@ -481,6 +688,170 @@ func (r *GameRenderer) formatGameTime(startTime time.Time) string {
 	return startTime.Format("15:04")
 }
 
+// drawOutSquare draws a single out indicator square (3x3 pixels)
+func (r *GameRenderer) drawOutSquare(x, y int, filled bool, outColor color.RGBA) {
+	// 3x3 filled or outlined square
+	if filled {
+		// Filled square (out recorded)
+		for dy := 0; dy < 3; dy++ {
+			for dx := 0; dx < 3; dx++ {
+				r.canvas.Set(x+dx, y+dy, outColor)
+			}
+		}
+	} else {
+		// Outlined square (out not yet recorded)
+		// Top and bottom edges
+		for dx := 0; dx < 3; dx++ {
+			r.canvas.Set(x+dx, y, outColor)   // Top
+			r.canvas.Set(x+dx, y+2, outColor) // Bottom
+		}
+		// Left and right edges
+		r.canvas.Set(x, y+1, outColor)   // Left
+		r.canvas.Set(x+2, y+1, outColor) // Right
+	}
+}
+
+// drawOuts draws the out indicators (3 squares)
+func (r *GameRenderer) drawOuts(outs int, startX, startY int) {
+	outColor := r.config.Colors.Highlight
+
+	// Draw 3 squares with 2 pixel spacing
+	for i := 0; i < 3; i++ {
+		x := startX + (i * 5) // 3 pixels for square + 2 pixels spacing
+		filled := i < outs
+		r.drawOutSquare(x, startY, filled, outColor)
+	}
+}
+
+// drawTriangleUp draws an upward-pointing triangle
+func (r *GameRenderer) drawTriangleUp(x, y int, c color.RGBA) {
+	// 5x5 triangle pointing up
+	//   .X.
+	//  .XXX.
+	//  XXXXX
+	r.canvas.Set(x+2, y, c) // Top point
+
+	r.canvas.Set(x+1, y+1, c) // Second row
+	r.canvas.Set(x+2, y+1, c)
+	r.canvas.Set(x+3, y+1, c)
+
+	r.canvas.Set(x, y+2, c) // Third row (widest)
+	r.canvas.Set(x+1, y+2, c)
+	r.canvas.Set(x+2, y+2, c)
+	r.canvas.Set(x+3, y+2, c)
+	r.canvas.Set(x+4, y+2, c)
+}
+
+// drawTriangleDown draws a downward-pointing triangle
+func (r *GameRenderer) drawTriangleDown(x, y int, c color.RGBA) {
+	// 5x5 triangle pointing down
+	//  XXXXX
+	//  .XXX.
+	//   .X.
+	r.canvas.Set(x, y, c) // Top row (widest)
+	r.canvas.Set(x+1, y, c)
+	r.canvas.Set(x+2, y, c)
+	r.canvas.Set(x+3, y, c)
+	r.canvas.Set(x+4, y, c)
+
+	r.canvas.Set(x+1, y+1, c) // Second row
+	r.canvas.Set(x+2, y+1, c)
+	r.canvas.Set(x+3, y+1, c)
+
+	r.canvas.Set(x+2, y+2, c) // Bottom point
+}
+
+// drawBaseDiamond draws a single base diamond (6x6 pixels)
+// filled determines if the diamond is filled (runner on base) or just outlined
+func (r *GameRenderer) drawBaseDiamond(x, y int, filled bool, baseColor color.RGBA) {
+	// Diamond shape pattern (6x6):
+	//    .XX.
+	//   XX.XX
+	//   XX.XX
+	//   XXXXXX  (if filled)
+	//   XX.XX
+	//    .XX.
+
+	if filled {
+		// Filled diamond - larger version
+		r.canvas.Set(x+2, y, baseColor) // Top row
+		r.canvas.Set(x+3, y, baseColor)
+
+		r.canvas.Set(x+1, y+1, baseColor) // Second row
+		r.canvas.Set(x+2, y+1, baseColor)
+		r.canvas.Set(x+3, y+1, baseColor)
+		r.canvas.Set(x+4, y+1, baseColor)
+
+		r.canvas.Set(x, y+2, baseColor) // Third row
+		r.canvas.Set(x+1, y+2, baseColor)
+		r.canvas.Set(x+2, y+2, baseColor)
+		r.canvas.Set(x+3, y+2, baseColor)
+		r.canvas.Set(x+4, y+2, baseColor)
+		r.canvas.Set(x+5, y+2, baseColor)
+
+		r.canvas.Set(x, y+3, baseColor) // Fourth row
+		r.canvas.Set(x+1, y+3, baseColor)
+		r.canvas.Set(x+2, y+3, baseColor)
+		r.canvas.Set(x+3, y+3, baseColor)
+		r.canvas.Set(x+4, y+3, baseColor)
+		r.canvas.Set(x+5, y+3, baseColor)
+
+		r.canvas.Set(x+1, y+4, baseColor) // Fifth row
+		r.canvas.Set(x+2, y+4, baseColor)
+		r.canvas.Set(x+3, y+4, baseColor)
+		r.canvas.Set(x+4, y+4, baseColor)
+
+		r.canvas.Set(x+2, y+5, baseColor) // Bottom row
+		r.canvas.Set(x+3, y+5, baseColor)
+	} else {
+		// Outline only - larger version
+		r.canvas.Set(x+2, y, baseColor) // Top row
+		r.canvas.Set(x+3, y, baseColor)
+
+		r.canvas.Set(x+1, y+1, baseColor) // Second row
+		r.canvas.Set(x+4, y+1, baseColor)
+
+		r.canvas.Set(x, y+2, baseColor) // Third row (widest)
+		r.canvas.Set(x+5, y+2, baseColor)
+
+		r.canvas.Set(x, y+3, baseColor) // Fourth row (widest)
+		r.canvas.Set(x+5, y+3, baseColor)
+
+		r.canvas.Set(x+1, y+4, baseColor) // Fifth row
+		r.canvas.Set(x+4, y+4, baseColor)
+
+		r.canvas.Set(x+2, y+5, baseColor) // Bottom row
+		r.canvas.Set(x+3, y+5, baseColor)
+	}
+}
+
+// drawBaseRunners draws the base diamond indicators
+func (r *GameRenderer) drawBaseRunners(game *Game, startX, startY int) {
+	baseColor := r.config.Colors.Status // Yellow for bases
+
+	// Diamond arrangement (like baseball diamond):
+	// Classic baseball diamond layout (not connected):
+	//      2B
+	//  3B     1B
+
+	// Each diamond is 6x6, arranged in formation
+
+	// Second base (top, center)
+	secondX := startX + 7
+	secondY := startY
+	r.drawBaseDiamond(secondX, secondY, game.RunnerOnSecond, baseColor)
+
+	// First base (bottom right)
+	firstX := startX + 13
+	firstY := startY + 6
+	r.drawBaseDiamond(firstX, firstY, game.RunnerOnFirst, baseColor)
+
+	// Third base (bottom left)
+	thirdX := startX + 1
+	thirdY := startY + 6
+	r.drawBaseDiamond(thirdX, thirdY, game.RunnerOnThird, baseColor)
+}
+
 // DefaultGameRendererConfig returns default configuration
 func DefaultGameRendererConfig() GameRendererConfig {
 	return GameRendererConfig{
@@ -491,6 +862,7 @@ func DefaultGameRendererConfig() GameRendererConfig {
 		ShowInnings:    true,
 		ScrollLongText: true,
 		Use12HourTime:  true,
+		DisplayMode:    "compact", // Default to compact mode
 		Colors: ColorConfig{
 			Background: color.RGBA{0, 0, 0, 255},       // Black
 			Text:       color.RGBA{255, 255, 255, 255}, // White

@@ -6,7 +6,6 @@ import (
 	"sync"
 	"time"
 
-	"mlb-led-scoreboard/internal/api/mlb"
 	"mlb-led-scoreboard/internal/api/rss"
 	"mlb-led-scoreboard/internal/api/weather"
 	"mlb-led-scoreboard/internal/errors"
@@ -15,9 +14,9 @@ import (
 
 // Service provides unified data access with fallback capabilities
 type Service struct {
-	mlbClient     *mlb.Client
-	rssClient     *rss.Client
-	weatherClient *weather.Client
+	mlbClient     MLBClient
+	rssClient     RSSClient
+	weatherClient WeatherClient
 
 	logger Logger
 
@@ -87,9 +86,9 @@ func DefaultConfig() Config {
 
 // NewService creates a new data orchestration service
 func NewService(
-	mlbClient *mlb.Client,
-	rssClient *rss.Client,
-	weatherClient *weather.Client,
+	mlbClient MLBClient,
+	rssClient RSSClient,
+	weatherClient WeatherClient,
 	config Config,
 	logger Logger,
 ) *Service {
@@ -108,11 +107,53 @@ func NewService(
 func (s *Service) GetTodaysGames(ctx context.Context) ([]models.Game, error) {
 	s.logger.Debug("Fetching today's games")
 
+	// Check cache first if enabled
+	if s.config.CacheGameData {
+		cacheTTL := s.config.CacheTTL
+		if cacheTTL <= 0 {
+			cacheTTL = s.config.GameUpdateInterval // fallback to default
+		}
+		if time.Since(s.lastGameUpdate) < cacheTTL {
+			s.cacheMutex.RLock()
+			cachedGames := make([]models.Game, 0, len(s.gameCache))
+			today := time.Now().Format("2006-01-02")
+			for _, game := range s.gameCache {
+				if game.Date.Format("2006-01-02") == today {
+					cachedGames = append(cachedGames, *game)
+				}
+			}
+			s.cacheMutex.RUnlock()
+
+			if len(cachedGames) > 0 {
+				s.logger.Debug("Returning cached today's games: %d games", len(cachedGames))
+				return cachedGames, nil
+			}
+		}
+	}
+
 	// Try MLB API first (use GetSchedule with today's date)
 	today := time.Now()
 	games, err := s.mlbClient.GetSchedule(ctx, today)
 	if err != nil {
 		s.logger.Error("MLB API failed: %v", err)
+
+		// Check for cached data first
+		if s.config.CacheGameData {
+			s.cacheMutex.RLock()
+			cachedGames := make([]models.Game, 0, len(s.gameCache))
+			todayStr := today.Format("2006-01-02")
+			for _, game := range s.gameCache {
+				if game.Date.Format("2006-01-02") == todayStr {
+					cachedGames = append(cachedGames, *game)
+				}
+			}
+			s.cacheMutex.RUnlock()
+
+			if len(cachedGames) > 0 {
+				s.logger.Warn("Returning cached games due to API failure")
+				return cachedGames, nil
+			}
+		}
 
 		// If RSS fallback is enabled, try RSS feeds
 		if s.config.EnableRSSFallback {
@@ -128,8 +169,10 @@ func (s *Service) GetTodaysGames(ctx context.Context) ([]models.Game, error) {
 		s.cacheGames(games)
 	}
 
-	// Enhance games with weather data
-	s.enhanceGamesWithWeather(ctx, games)
+	// Enhance games with weather data (skip if weather client is unavailable)
+	if s.weatherClient != nil {
+		s.enhanceGamesWithWeather(ctx, games)
+	}
 
 	s.lastGameUpdate = time.Now()
 	s.logger.Debug("Retrieved %d games from MLB API", len(games))
@@ -162,6 +205,22 @@ func (s *Service) GetGamesByDate(ctx context.Context, date time.Time) ([]models.
 
 // GetLiveGame retrieves live game data with real-time updates
 func (s *Service) GetLiveGame(ctx context.Context, gameID string) (*models.Game, error) {
+	// Get game data without weather enhancement first
+	game, err := s.getGameWithoutWeather(ctx, gameID)
+	if err != nil {
+		return nil, err
+	}
+
+	// Enhance with weather data (skip if weather client is unavailable)
+	if s.weatherClient != nil {
+		s.enhanceGameWithWeather(ctx, game)
+	}
+
+	return game, nil
+}
+
+// getGameWithoutWeather retrieves game data without weather enhancement to avoid recursion
+func (s *Service) getGameWithoutWeather(ctx context.Context, gameID string) (*models.Game, error) {
 	s.logger.Debug("Fetching live game data: %s", gameID)
 
 	// Check cache first for recent data
@@ -193,9 +252,6 @@ func (s *Service) GetLiveGame(ctx context.Context, gameID string) (*models.Game,
 	if s.config.CacheGameData {
 		s.cacheGame(&game)
 	}
-
-	// Enhance with weather data
-	s.enhanceGameWithWeather(ctx, &game)
 
 	s.logger.Debug("Retrieved live game data: %s", gameID)
 
@@ -235,7 +291,11 @@ func (s *Service) GetMLBNews(ctx context.Context, limit int) ([]models.NewsItem,
 
 	// Check cache first
 	if s.config.CacheNewsData && len(s.newsCache) > 0 {
-		if time.Since(s.lastNewsUpdate) < s.config.NewsUpdateInterval {
+		cacheTTL := s.config.CacheTTL
+		if cacheTTL <= 0 {
+			cacheTTL = s.config.NewsUpdateInterval // fallback to default
+		}
+		if time.Since(s.lastNewsUpdate) < cacheTTL {
 			s.logger.Debug("Returning cached news data")
 			return s.limitNews(s.newsCache, limit), nil
 		}
@@ -297,6 +357,18 @@ func (s *Service) GetCurrentWeather(ctx context.Context) (*models.WeatherData, e
 		}
 	}
 
+	// Check if weather client is available
+	if s.weatherClient == nil {
+		s.logger.Debug("Weather client not available")
+		return &models.WeatherData{
+			Current: models.CurrentWeather{
+				Condition:   "Unknown",
+				Description: "Weather data unavailable",
+			},
+			Timestamp: time.Now(),
+		}, nil
+	}
+
 	var weather *models.WeatherData
 	var err error
 
@@ -343,8 +415,20 @@ func (s *Service) GetCurrentWeather(ctx context.Context) (*models.WeatherData, e
 func (s *Service) GetGameWeather(ctx context.Context, gameID string) (*models.WeatherData, error) {
 	s.logger.Debug("Fetching weather for game: %s", gameID)
 
-	// Get game details first to determine venue
-	game, err := s.GetLiveGame(ctx, gameID)
+	// Check if weather client is available
+	if s.weatherClient == nil {
+		s.logger.Debug("Weather client not available, skipping weather data")
+		return &models.WeatherData{
+			Current: models.CurrentWeather{
+				Condition:   "Unknown",
+				Description: "Weather data unavailable",
+			},
+			Timestamp: time.Now(),
+		}, nil
+	}
+
+	// Get game details first to determine venue - use internal method to avoid recursion
+	game, err := s.getGameWithoutWeather(ctx, gameID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get game details: %w", err)
 	}
@@ -382,6 +466,21 @@ func (s *Service) GetGameWeather(ctx context.Context, gameID string) (*models.We
 			}
 		}
 	}
+
+	// Check if weather client is available before calling it
+	if s.weatherClient == nil {
+		s.logger.Debug("Weather client not available for venue weather (nil check before GetGameWeather call)")
+		return &models.WeatherData{
+			Location: venue.Location,
+			Current: models.CurrentWeather{
+				Condition:   "Unknown",
+				Description: "Weather data unavailable",
+			},
+			Timestamp: time.Now(),
+		}, nil
+	}
+
+	s.logger.Debug("Weather client IS available, calling GetGameWeather for venue %d", venue.ID)
 
 	// Get weather for venue
 	weather, err := s.weatherClient.GetGameWeather(ctx, venue)
@@ -459,6 +558,21 @@ func (s *Service) getGamesFromRSS(ctx context.Context) ([]models.Game, error) {
 
 // enhanceGamesWithWeather adds weather data to games
 func (s *Service) enhanceGamesWithWeather(ctx context.Context, games []models.Game) {
+	// Skip weather enhancement if client is not available
+	// Check for nil interface properly - both interface and value must be checked
+	if s.weatherClient == nil {
+		s.logger.Debug("Skipping weather enhancement - weather client interface is nil")
+		return
+	}
+
+	// Additional check: try to use reflection to check if the underlying value is nil
+	// Or just wrap the whole thing in a defer/recover for safety
+	defer func() {
+		if r := recover(); r != nil {
+			s.logger.Error("Panic in weather enhancement (likely nil weather client): %v", r)
+		}
+	}()
+
 	for i := range games {
 		s.enhanceGameWithWeather(ctx, &games[i])
 	}

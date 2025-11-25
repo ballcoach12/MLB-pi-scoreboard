@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>MLB Scoreboard Emulator - WebSocket Test Client</title>
+    <style>
+        body {
+            font-family: monospace;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #1a1a1a;
+            color: #00ff00;
+        }
+        #status {
+            padding: 10px;
+            margin-bottom: 20px;
+            border: 1px solid #00ff00;
+            border-radius: 4px;
+        }
+        #status.connected { background: #003300; }
+        #status.disconnected { background: #330000; color: #ff0000; border-color: #ff0000; }
+        #log {
+            height: 400px;
+            overflow-y: auto;
+            border: 1px solid #00ff00;
+            padding: 10px;
+            background: #000;
+            font-size: 12px;
+        }
+        .frame-info {
+            color: #00ffff;
+            margin: 5px 0;
+        }
+        button {
+            background: #003300;
+            color: #00ff00;
+            border: 1px solid #00ff00;
+            padding: 10px 20px;
+            cursor: pointer;
+            margin-right: 10px;
+        }
+        button:hover {
+            background: #005500;
+        }
+    </style>
+</head>
+<body>
+    <h1>MLB LED Matrix Emulator - WebSocket Client</h1>
+    
+    <div id="status" class="disconnected">
+        Status: <span id="statusText">Disconnected</span>
+    </div>
+
+    <div>
+        <button onclick="connect()">Connect</button>
+        <button onclick="disconnect()">Disconnect</button>
+        <button onclick="clearLog()">Clear Log</button>
+    </div>
+
+    <h2>Frame Stream Log</h2>
+    <div id="log"></div>
+
+    <script>
+        let ws = null;
+        let frameCount = 0;
+        const log = document.getElementById('log');
+        const status = document.getElementById('status');
+        const statusText = document.getElementById('statusText');
+
+        function addLog(message, isFrame = false) {
+            const entry = document.createElement('div');
+            entry.className = isFrame ? 'frame-info' : '';
+            entry.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+            log.appendChild(entry);
+            log.scrollTop = log.scrollHeight;
+        }
+
+        function updateStatus(connected) {
+            if (connected) {
+                status.className = 'connected';
+                statusText.textContent = 'Connected';
+            } else {
+                status.className = 'disconnected';
+                statusText.textContent = 'Disconnected';
+            }
+        }
+
+        function connect() {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                addLog('Already connected');
+                return;
+            }
+
+            const url = 'ws://localhost:8080/api/emulation/frames';
+            addLog(`Connecting to ${url}...`);
+
+            ws = new WebSocket(url);
+
+            ws.onopen = () => {
+                addLog('✓ WebSocket connected successfully');
+                updateStatus(true);
+                frameCount = 0;
+            };
+
+            ws.onmessage = (event) => {
+                try {
+                    const frame = JSON.parse(event.data);
+                    frameCount++;
+                    addLog(
+                        `Frame #${frameCount}: seq=${frame.seq}, ` +
+                        `size=${frame.width}x${frame.height}, ` +
+                        `mode=${frame.mode}, ` +
+                        `pixels=${frame.pixels.length} bytes, ` +
+                        `timestamp=${new Date(frame.updated).toLocaleTimeString()}`,
+                        true
+                    );
+                } catch (e) {
+                    addLog(`Error parsing frame: ${e.message}`);
+                }
+            };
+
+            ws.onerror = (error) => {
+                addLog(`✗ WebSocket error: ${error.message || 'Unknown error'}`);
+            };
+
+            ws.onclose = (event) => {
+                addLog(`WebSocket closed (code=${event.code}, reason=${event.reason || 'none'})`);
+                updateStatus(false);
+                ws = null;
+            };
+        }
+
+        function disconnect() {
+            if (ws) {
+                addLog('Disconnecting...');
+                ws.close();
+                ws = null;
+            } else {
+                addLog('Not connected');
+            }
+        }
+
+        function clearLog() {
+            log.innerHTML = '';
+            frameCount = 0;
+        }
+
+        // Auto-connect on load
+        window.addEventListener('load', () => {
+            addLog('WebSocket test client ready');
+            addLog('Click "Connect" to start receiving frames');
+        });
+    </script>
+</body>
+</html>

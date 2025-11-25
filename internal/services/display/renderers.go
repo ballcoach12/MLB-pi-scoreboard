@@ -203,7 +203,7 @@ func (s *Service) renderWeatherContent(canvas display.Canvas, weather *models.We
 
 	// Temperature
 	y += 10
-	tempText := fmt.Sprintf("%d°F", weather.Temperature)
+	tempText := fmt.Sprintf("%.0f°F", weather.Temperature)
 	if err := s.renderText(canvas, tempText, 0, y, display.ColorWhite); err != nil {
 		return err
 	}

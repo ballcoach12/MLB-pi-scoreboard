@@ -1,0 +1,90 @@
+version: '3.8'
+
+services:
+  mlb-scoreboard:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      args:
+        VERSION: ${VERSION:-dev}
+        COMMIT: ${COMMIT:-unknown}
+        DATE: ${DATE:-unknown}
+    image: mlb-scoreboard:${VERSION:-latest}
+    container_name: mlb-scoreboard
+    restart: unless-stopped
+    
+    # Environment variables
+    environment:
+      - CONFIG_PATH=/app/config/config.json
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+      - TZ=${TZ:-America/New_York}
+    
+    # Volume mounts
+    volumes:
+      # Configuration
+      - ./config:/app/config:ro
+      # Logs (persistent)
+      - ./logs:/app/logs
+      # Optional: Custom assets
+      - ./assets:/app/assets:ro
+    
+    # Network configuration
+    network_mode: host
+    
+    # Security options
+    security_opt:
+      - no-new-privileges:true
+    
+    # Resource limits
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 512M
+        reservations:
+          cpus: '0.25'
+          memory: 128M
+    
+    # Logging configuration
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    
+    # Health check
+    healthcheck:
+      test: ["CMD", "ps", "aux", "|", "grep", "mlb-scoreboard"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+# Optional: For future web interface
+#  mlb-scoreboard-web:
+#    build:
+#      context: ..
+#      dockerfile: docker/Dockerfile.web
+#    image: mlb-scoreboard-web:${VERSION:-latest}
+#    container_name: mlb-scoreboard-web
+#    restart: unless-stopped
+#    ports:
+#      - "8080:8080"
+#    environment:
+#      - API_URL=http://mlb-scoreboard:8080
+#    depends_on:
+#      - mlb-scoreboard
+#    networks:
+#      - scoreboard-network
+
+# Networks (if not using host network)
+# networks:
+#   scoreboard-network:
+#     driver: bridge
+
+# Volumes for persistent data
+volumes:
+  config:
+    driver: local
+  logs:
+    driver: local

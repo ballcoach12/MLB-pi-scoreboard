@@ -1,0 +1,46 @@
+{
+  "generated_at": "2025-11-25T11:16:54Z",
+  "features": [
+    {
+      "name": "001-mlb-led-scoreboard",
+      "score": 100,
+      "is_valid": true
+    }
+    ,
+    {
+      "name": "002-demo-mode",
+      "score": 100,
+      "is_valid": true
+    }
+    ,
+    {
+      "name": "003-off-season-mode",
+      "score": 100,
+      "is_valid": true
+    }
+    ,
+    {
+      "name": "004-player-stats-mode",
+      "score": 100,
+      "is_valid": true
+    }
+    ,
+    {
+      "name": "005-web-interface",
+      "score": 100,
+      "is_valid": true
+    }
+    ,
+    {
+      "name": "006-ebitengine-wasm-renderer",
+      "score": 100,
+      "is_valid": true
+    }
+    ,
+    {
+      "name": "007-phase-1-contracts",
+      "score": 100,
+      "is_valid": true
+    }
+  ]
+}

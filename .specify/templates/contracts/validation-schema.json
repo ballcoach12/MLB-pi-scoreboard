@@ -1,0 +1,402 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "Contract Document Validation Schema",
+    "description": "JSON Schema for validating contract documents in the MLB scoreboard project",
+    "type": "object",
+    "properties": {
+        "metadata": {
+            "type": "object",
+            "properties": {
+                "feature_name": {
+                    "type": "string",
+                    "description": "Name of the feature this contract belongs to"
+                },
+                "contract_type": {
+                    "type": "string",
+                    "enum": [
+                        "api-contracts",
+                        "service-interfaces",
+                        "protocol-spec",
+                        "websocket-protocol",
+                        "frame-encoding",
+                        "renderer-api"
+                    ],
+                    "description": "Type of contract document"
+                },
+                "version": {
+                    "type": "string",
+                    "pattern": "^\\d+\\.\\d+\\.\\d+$",
+                    "description": "Semantic version of the contract"
+                },
+                "date": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "Date the contract was created or last updated"
+                },
+                "phase": {
+                    "type": "string",
+                    "description": "Development phase (e.g., 'Phase 1 - API Contract Design')"
+                },
+                "status": {
+                    "type": "string",
+                    "enum": [
+                        "draft",
+                        "review",
+                        "approved",
+                        "deprecated"
+                    ],
+                    "description": "Current status of the contract"
+                }
+            },
+            "required": [
+                "feature_name",
+                "contract_type",
+                "version",
+                "date"
+            ],
+            "additionalProperties": false
+        },
+        "sections": {
+            "type": "object",
+            "properties": {
+                "overview": {
+                    "type": "object",
+                    "properties": {
+                        "present": {
+                            "type": "boolean"
+                        },
+                        "content_length": {
+                            "type": "integer",
+                            "minimum": 100
+                        },
+                        "has_feature_description": {
+                            "type": "boolean"
+                        }
+                    },
+                    "required": [
+                        "present"
+                    ]
+                },
+                "external_api_contracts": {
+                    "type": "object",
+                    "properties": {
+                        "present": {
+                            "type": "boolean"
+                        },
+                        "has_client_interfaces": {
+                            "type": "boolean"
+                        },
+                        "has_error_handling": {
+                            "type": "boolean"
+                        },
+                        "has_configuration": {
+                            "type": "boolean"
+                        }
+                    },
+                    "required": [
+                        "present"
+                    ]
+                },
+                "internal_service_interfaces": {
+                    "type": "object",
+                    "properties": {
+                        "present": {
+                            "type": "boolean"
+                        },
+                        "interface_count": {
+                            "type": "integer",
+                            "minimum": 1
+                        },
+                        "has_context_aware_methods": {
+                            "type": "boolean"
+                        },
+                        "has_error_handling": {
+                            "type": "boolean"
+                        },
+                        "has_health_checks": {
+                            "type": "boolean"
+                        }
+                    },
+                    "required": [
+                        "present"
+                    ]
+                },
+                "message_contracts": {
+                    "type": "object",
+                    "properties": {
+                        "present": {
+                            "type": "boolean"
+                        },
+                        "has_event_types": {
+                            "type": "boolean"
+                        },
+                        "has_message_formats": {
+                            "type": "boolean"
+                        }
+                    },
+                    "required": [
+                        "present"
+                    ]
+                },
+                "error_contract_standards": {
+                    "type": "object",
+                    "properties": {
+                        "present": {
+                            "type": "boolean"
+                        },
+                        "has_error_types": {
+                            "type": "boolean"
+                        },
+                        "has_error_codes": {
+                            "type": "boolean"
+                        },
+                        "has_structured_errors": {
+                            "type": "boolean"
+                        }
+                    },
+                    "required": [
+                        "present"
+                    ]
+                },
+                "contract_versioning": {
+                    "type": "object",
+                    "properties": {
+                        "present": {
+                            "type": "boolean"
+                        },
+                        "has_version_strategy": {
+                            "type": "boolean"
+                        },
+                        "has_compatibility_rules": {
+                            "type": "boolean"
+                        }
+                    },
+                    "required": [
+                        "present"
+                    ]
+                },
+                "testing_contracts": {
+                    "type": "object",
+                    "properties": {
+                        "present": {
+                            "type": "boolean"
+                        },
+                        "has_mock_implementations": {
+                            "type": "boolean"
+                        },
+                        "has_contract_tests": {
+                            "type": "boolean"
+                        }
+                    },
+                    "required": [
+                        "present"
+                    ]
+                }
+            },
+            "additionalProperties": true
+        },
+        "validation_rules": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "rule_name": {
+                        "type": "string",
+                        "description": "Unique identifier for the validation rule"
+                    },
+                    "rule_type": {
+                        "type": "string",
+                        "enum": [
+                            "structure",
+                            "content",
+                            "references",
+                            "format"
+                        ],
+                        "description": "Category of validation rule"
+                    },
+                    "severity": {
+                        "type": "string",
+                        "enum": [
+                            "error",
+                            "warning",
+                            "info"
+                        ],
+                        "description": "Impact level of rule violation"
+                    },
+                    "applicable_types": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "enum": [
+                                "api-contracts",
+                                "service-interfaces",
+                                "protocol-spec",
+                                "websocket-protocol",
+                                "frame-encoding",
+                                "renderer-api"
+                            ]
+                        },
+                        "description": "Contract types this rule applies to"
+                    },
+                    "description": {
+                        "type": "string",
+                        "minLength": 10,
+                        "description": "Human-readable description of what the rule checks"
+                    },
+                    "error_message": {
+                        "type": "string",
+                        "minLength": 10,
+                        "description": "Message shown when rule fails validation"
+                    },
+                    "auto_fixable": {
+                        "type": "boolean",
+                        "description": "Whether this rule violation can be automatically corrected"
+                    }
+                },
+                "required": [
+                    "rule_name",
+                    "rule_type",
+                    "severity",
+                    "applicable_types",
+                    "description",
+                    "error_message"
+                ],
+                "additionalProperties": false
+            }
+        },
+        "cross_references": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "source_section": {
+                        "type": "string",
+                        "description": "Section containing the reference"
+                    },
+                    "target_contract": {
+                        "type": "string",
+                        "description": "Target contract document path"
+                    },
+                    "target_section": {
+                        "type": "string",
+                        "description": "Target section within the contract"
+                    },
+                    "reference_type": {
+                        "type": "string",
+                        "enum": [
+                            "interface",
+                            "type",
+                            "constant",
+                            "error",
+                            "configuration"
+                        ],
+                        "description": "Type of cross-reference"
+                    },
+                    "is_resolved": {
+                        "type": "boolean",
+                        "description": "Whether the reference resolves to a valid target"
+                    }
+                },
+                "required": [
+                    "source_section",
+                    "target_contract",
+                    "reference_type",
+                    "is_resolved"
+                ],
+                "additionalProperties": false
+            }
+        },
+        "go_interfaces": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "interface_name": {
+                        "type": "string",
+                        "pattern": "^[A-Z][a-zA-Z0-9]*$",
+                        "description": "Go interface name (must start with capital letter)"
+                    },
+                    "method_count": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "description": "Number of methods in the interface"
+                    },
+                    "has_context_parameter": {
+                        "type": "boolean",
+                        "description": "Whether methods accept context.Context parameter"
+                    },
+                    "has_error_return": {
+                        "type": "boolean",
+                        "description": "Whether methods return error values"
+                    },
+                    "has_health_check": {
+                        "type": "boolean",
+                        "description": "Whether interface includes HealthCheck method"
+                    },
+                    "has_documentation": {
+                        "type": "boolean",
+                        "description": "Whether interface has documentation comments"
+                    }
+                },
+                "required": [
+                    "interface_name",
+                    "method_count"
+                ],
+                "additionalProperties": false
+            }
+        },
+        "metrics": {
+            "type": "object",
+            "properties": {
+                "total_sections": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Total number of sections in the contract"
+                },
+                "required_sections_present": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Number of required sections that are present"
+                },
+                "completeness_score": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Contract completeness score (0.0 to 1.0)"
+                },
+                "content_length": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Total character count of contract content"
+                },
+                "interface_count": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Number of Go interfaces defined"
+                },
+                "error_type_count": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Number of error types defined"
+                },
+                "cross_reference_count": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Number of cross-references to other contracts"
+                },
+                "validation_issues": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Number of validation issues found"
+                }
+            },
+            "additionalProperties": false
+        }
+    },
+    "required": [
+        "metadata",
+        "sections",
+        "metrics"
+    ],
+    "additionalProperties": false
+}
