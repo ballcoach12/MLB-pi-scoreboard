@@ -1,0 +1,24 @@
+{
+  "files.associations": {
+    "specs/**/*.md": "markdown"
+  },
+  "[markdown]": {
+    "editor.defaultFormatter": "DavidAnson.vscode-markdownlint",
+    "editor.formatOnSave": true,
+    "editor.rulers": [
+      80,
+      120
+    ],
+    "editor.wordWrap": "on"
+  },
+  "markdownlint.config": {
+    "default": true,
+    "MD013": false,
+    "MD024": false,
+    "MD033": false
+  },
+  "files.exclude": {
+    "**/.DS_Store": true,
+    "**/*.test": true
+  }
+}

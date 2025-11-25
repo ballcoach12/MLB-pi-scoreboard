@@ -37,6 +37,13 @@ func NewServer(port int, log *logger.Logger, configService *config.Service) *Ser
 		_, _ = w.Write(assets.EmulatorHTML)
 	})
 
+	// Config UI handler
+	mux.HandleFunc("/config", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate")
+		_, _ = w.Write(assets.ConfigHTML)
+	})
+
 	// Register WebSocket frame stream endpoint
 	mux.HandleFunc("/api/emulation/frames", ws.NewFramesStreamHandler(log))
 

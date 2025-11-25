@@ -9,7 +9,6 @@ import (
 	"mlb-led-scoreboard/internal/renderer/standings"
 	"mlb-led-scoreboard/internal/service/preferences"
 	"mlb-led-scoreboard/tests/mocks"
-	"mlb-led-scoreboard/tests/fixtures"
 )
 
 func TestNewStandingsRenderer(t *testing.T) {

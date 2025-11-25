@@ -85,7 +85,7 @@ run-dev: ## Run in development mode with hot reload (requires air)
 
 # Emulation mode for development without hardware
 run-emulation: ## Run in emulation mode for development
-	$(GOBUILD) -o $(BUILD_DIR)/$(BINARY_NAME) $(CMD_DIR) && EMULATION_MODE=true $(BUILD_DIR)/$(BINARY_NAME)
+	$(GOBUILD) -o $(BUILD_DIR)/$(BINARY_NAME) $(CMD_DIR) && EMULATION_MODE=true $(BUILD_DIR)/$(BINARY_NAME) --emulate --demo
 
 # Deployment targets
 install: build ## Install to system (requires sudo)

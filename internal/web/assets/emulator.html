@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -115,8 +116,15 @@
         }
 
         @keyframes pulse {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.5; }
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.5;
+            }
         }
 
         .status-connected {
@@ -214,6 +222,7 @@
         }
     </style>
 </head>
+
 <body>
     <div class="container">
         <div class="header">
@@ -271,6 +280,8 @@
             <div class="controls">
                 <button class="btn-primary" id="connectBtn" onclick="connect()">Connect</button>
                 <button class="btn-secondary" id="disconnectBtn" onclick="disconnect()" disabled>Disconnect</button>
+                <a href="/config" class="btn-secondary"
+                    style="text-decoration: none; display: inline-block; text-align: center; line-height: normal; padding: 10px 20px;">Configuration</a>
             </div>
         </div>
 
@@ -301,15 +312,15 @@
         function initCanvas(width, height) {
             canvas = document.getElementById('ledCanvas');
             ctx = canvas.getContext('2d');
-            
+
             // Set canvas size to accommodate pixels + gaps
             canvas.width = width * (pixelSize + pixelGap) - pixelGap;
             canvas.height = height * (pixelSize + pixelGap) - pixelGap;
-            
+
             // Clear canvas
             ctx.fillStyle = '#000';
             ctx.fillRect(0, 0, canvas.width, canvas.height);
-            
+
             console.log(`Canvas initialized: ${width}x${height} (${canvas.width}x${canvas.height} px)`);
         }
 
@@ -333,10 +344,10 @@
                     const r = bytes[offset++];
                     const g = bytes[offset++];
                     const b = bytes[offset++];
-                    
+
                     const px = x * (pixelSize + pixelGap);
                     const py = y * (pixelSize + pixelGap);
-                    
+
                     ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
                     ctx.fillRect(px, py, pixelSize, pixelSize);
                 }
@@ -356,9 +367,9 @@
             const statusEl = document.getElementById('connectionStatus');
             const connectBtn = document.getElementById('connectBtn');
             const disconnectBtn = document.getElementById('disconnectBtn');
-            
+
             statusEl.className = `connection-status status-${status}`;
-            
+
             if (status === 'connected') {
                 statusEl.innerHTML = '<span class="status-dot"></span><span>Connected</span>';
                 connectBtn.disabled = true;
@@ -406,7 +417,7 @@
                 console.log('✅ WebSocket connected');
                 updateStatus('connected');
                 reconnectAttempts = 0;
-                
+
                 // Start FPS counter
                 if (fpsInterval) clearInterval(fpsInterval);
                 fpsInterval = setInterval(updateFPS, 1000);
@@ -430,7 +441,7 @@
             ws.onclose = (event) => {
                 console.log('WebSocket disconnected:', event.code, event.reason);
                 updateStatus('disconnected');
-                
+
                 if (fpsInterval) {
                     clearInterval(fpsInterval);
                     fpsInterval = null;
@@ -441,7 +452,7 @@
                     const delay = Math.min(1000 * Math.pow(2, reconnectAttempts), 30000);
                     reconnectAttempts++;
                     console.log(`Reconnecting in ${delay}ms (attempt ${reconnectAttempts})...`);
-                    
+
                     reconnectTimeout = setTimeout(() => {
                         updateStatus('connecting');
                         connect();
@@ -456,13 +467,13 @@
                 clearTimeout(reconnectTimeout);
                 reconnectTimeout = null;
             }
-            
+
             if (ws) {
                 reconnectAttempts = 10; // Prevent auto-reconnect
                 ws.close();
                 ws = null;
             }
-            
+
             updateStatus('disconnected');
         }
 
@@ -478,4 +489,5 @@
         });
     </script>
 </body>
+
 </html>

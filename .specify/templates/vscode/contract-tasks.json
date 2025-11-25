@@ -1,0 +1,46 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Validate Contracts (Current Feature)",
+      "type": "shell",
+      "command": "./.specify/scripts/bash/validate-contracts.sh",
+      "args": [
+        "${fileDirname}/../.."
+      ],
+      "group": "test",
+      "presentation": {
+        "reveal": "always",
+        "panel": "new"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Audit All Contracts",
+      "type": "shell",
+      "command": "./.specify/scripts/bash/audit-contracts.sh",
+      "group": "test",
+      "presentation": {
+        "reveal": "always",
+        "panel": "new"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Generate Contracts",
+      "type": "shell",
+      "command": "./.specify/scripts/bash/generate-contracts.sh",
+      "args": [
+        "${input:featureDir}"
+      ],
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "featureDir",
+      "type": "promptString",
+      "description": "Enter feature directory (e.g., specs/008-new-feature)"
+    }
+  ]
+}

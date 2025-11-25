@@ -1,0 +1,36 @@
+name: Contract Validation
+
+on:
+  push:
+    paths:
+      - 'specs/**'
+      - '.specify/**'
+  pull_request:
+    paths:
+      - 'specs/**'
+      - '.specify/**'
+
+jobs:
+  validate-contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Set up Go
+        uses: actions/setup-go@v4
+        with:
+          go-version: '1.21'
+
+      - name: Make scripts executable
+        run: chmod +x .specify/scripts/bash/*.sh
+
+      - name: Run Contract Audit
+        run: ./.specify/scripts/bash/audit-contracts.sh
+
+      - name: Upload Audit Report
+        if: always()
+        uses: actions/upload-artifact@v3
+        with:
+          name: contract-audit-report
+          path: contract-audit-report.md

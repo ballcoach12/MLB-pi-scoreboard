@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MLB Scoreboard Configuration</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0a0a0a;
+            color: #e0e0e0;
+            padding: 20px;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        .header {
+            margin-bottom: 30px;
+            border-bottom: 1px solid #333;
+            padding-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        h1 {
+            color: #fff;
+            font-size: 24px;
+        }
+
+        .nav-link {
+            color: #4a9eff;
+            text-decoration: none;
+            font-weight: 500;
+        }
+
+        .nav-link:hover {
+            text-decoration: underline;
+        }
+
+        .section {
+            background: #1a1a1a;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .section-title {
+            font-size: 18px;
+            color: #fff;
+            margin-bottom: 15px;
+            border-bottom: 1px solid #333;
+            padding-bottom: 10px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            color: #aaa;
+            font-size: 14px;
+        }
+
+        input[type="text"],
+        input[type="number"],
+        select {
+            width: 100%;
+            padding: 8px 12px;
+            background: #252525;
+            border: 1px solid #333;
+            color: #fff;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+
+        input[type="checkbox"] {
+            margin-right: 8px;
+        }
+
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .btn-primary {
+            background: #4a9eff;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #3a8eef;
+        }
+
+        .status-msg {
+            margin-top: 15px;
+            padding: 10px;
+            border-radius: 4px;
+            display: none;
+        }
+
+        .success {
+            background: rgba(76, 175, 80, 0.2);
+            color: #4caf50;
+            border: 1px solid rgba(76, 175, 80, 0.4);
+        }
+
+        .error {
+            background: rgba(244, 67, 54, 0.2);
+            color: #f44336;
+            border: 1px solid rgba(244, 67, 54, 0.4);
+        }
+
+        .array-input {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 5px;
+        }
+
+        .remove-btn {
+            background: #d32f2f;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            border: none;
+            cursor: pointer;
+        }
+
+        .add-btn {
+            background: #388e3c;
+            color: white;
+            padding: 6px 12px;
+            border-radius: 4px;
+            border: none;
+            cursor: pointer;
+            font-size: 12px;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Configuration</h1>
+            <a href="/" class="nav-link">← Back to Emulator</a>
+        </div>
+
+        <form id="configForm">
+            <!-- Teams Section -->
+            <div class="section">
+                <div class="section-title">Teams & Preferences</div>
+                <div class="form-group">
+                    <label>Preferred Teams (Abbreviations)</label>
+                    <div id="preferredTeamsList"></div>
+                    <button type="button" class="add-btn" onclick="addArrayItem('preferredTeamsList')">+ Add
+                        Team</button>
+                </div>
+                <div class="form-group">
+                    <label>Divisions</label>
+                    <div id="divisionsList"></div>
+                    <button type="button" class="add-btn" onclick="addArrayItem('divisionsList')">+ Add
+                        Division</button>
+                </div>
+            </div>
+
+            <!-- Display Section -->
+            <div class="section">
+                <div class="section-title">Display Settings</div>
+                <div class="form-group">
+                    <label>Brightness (0-100)</label>
+                    <input type="number" name="display.brightness" min="0" max="100">
+                </div>
+                <div class="form-group">
+                    <label>Scroll Speed</label>
+                    <input type="number" name="display.scroll_speed" min="1" max="10">
+                </div>
+                <div class="form-group checkbox-group">
+                    <input type="checkbox" name="display.full_names">
+                    <label>Show Full Team Names</label>
+                </div>
+                <div class="form-group">
+                    <label>Time Format</label>
+                    <select name="display.time_format">
+                        <option value="12h">12 Hour (AM/PM)</option>
+                        <option value="24h">24 Hour</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Rotation Section -->
+            <div class="section">
+                <div class="section-title">Rotation Settings</div>
+                <div class="form-group checkbox-group">
+                    <input type="checkbox" name="rotation.enabled">
+                    <label>Enable Rotation</label>
+                </div>
+                <div class="form-group">
+                    <label>Live Game Duration (seconds)</label>
+                    <input type="number" name="rotation.live_rate" min="5">
+                </div>
+                <div class="form-group">
+                    <label>Pregame Duration (seconds)</label>
+                    <input type="number" name="rotation.pregame_rate" min="5">
+                </div>
+                <div class="form-group checkbox-group">
+                    <input type="checkbox" name="rotation.only_preferred">
+                    <label>Only Show Preferred Teams</label>
+                </div>
+            </div>
+
+            <!-- Hardware Section -->
+            <div class="section">
+                <div class="section-title">Hardware Configuration</div>
+                <div class="form-group">
+                    <label>Matrix Width</label>
+                    <input type="number" name="hardware.matrix_width" readonly style="opacity: 0.7">
+                </div>
+                <div class="form-group">
+                    <label>Matrix Height</label>
+                    <input type="number" name="hardware.matrix_height" readonly style="opacity: 0.7">
+                </div>
+                <div class="form-group checkbox-group">
+                    <input type="checkbox" name="hardware.emulation" disabled>
+                    <label>Emulation Mode Active</label>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary">Save Configuration</button>
+            <div id="statusMsg" class="status-msg"></div>
+        </form>
+    </div>
+
+    <script>
+        // Helper to create array input fields
+        function createArrayInput(value = '', containerId) {
+            const div = document.createElement('div');
+            div.className = 'array-input';
+            div.innerHTML = `
+                <input type="text" value="${value}" onchange="updateArrayData('${containerId}')">
+                <button type="button" class="remove-btn" onclick="this.parentElement.remove()">×</button>
+            `;
+            return div;
+        }
+
+        function addArrayItem(containerId) {
+            document.getElementById(containerId).appendChild(createArrayInput('', containerId));
+        }
+
+        // Load configuration
+        async function loadConfig() {
+            try {
+                const response = await fetch('/api/config');
+                const fullConfig = await response.json();
+
+                // Store full config set for updates
+                window.currentConfigSet = fullConfig;
+
+                // Use the inner config object for the form
+                const config = fullConfig.config;
+
+                // Populate form fields
+                const form = document.getElementById('configForm');
+
+                // Teams
+                const teamsList = document.getElementById('preferredTeamsList');
+                teamsList.innerHTML = '';
+                (config.teams?.preferred || []).forEach(team => {
+                    teamsList.appendChild(createArrayInput(team, 'preferredTeamsList'));
+                });
+
+                const divList = document.getElementById('divisionsList');
+                divList.innerHTML = '';
+                (config.teams?.divisions || []).forEach(div => {
+                    divList.appendChild(createArrayInput(div, 'divisionsList'));
+                });
+
+                // Display
+                form.querySelector('[name="display.brightness"]').value = config.display?.brightness || 100;
+                form.querySelector('[name="display.scroll_speed"]').value = config.display?.scroll_speed || 2;
+                form.querySelector('[name="display.full_names"]').checked = config.display?.full_names || false;
+                form.querySelector('[name="display.time_format"]').value = config.display?.time_format || '12h';
+
+                // Rotation
+                form.querySelector('[name="rotation.enabled"]').checked = config.rotation?.enabled || false;
+                form.querySelector('[name="rotation.live_rate"]').value = config.rotation?.live_rate || 15;
+                form.querySelector('[name="rotation.pregame_rate"]').value = config.rotation?.pregame_rate || 10;
+                form.querySelector('[name="rotation.only_preferred"]').checked = config.rotation?.only_preferred || false;
+
+                // Hardware (Read-only)
+                form.querySelector('[name="hardware.matrix_width"]').value = config.hardware?.matrix_width || 64;
+                form.querySelector('[name="hardware.matrix_height"]').value = config.hardware?.matrix_height || 32;
+                form.querySelector('[name="hardware.emulation"]').checked = config.hardware?.emulation || false;
+
+            } catch (err) {
+                showStatus('Failed to load configuration: ' + err.message, 'error');
+                console.error(err);
+            }
+        }
+
+        // Save configuration
+        document.getElementById('configForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const form = e.target;
+
+            // Collect array data
+            const getArrayValues = (id) => {
+                return Array.from(document.getElementById(id).querySelectorAll('input'))
+                    .map(input => input.value)
+                    .filter(val => val.trim() !== '');
+            };
+
+            // Get current config to preserve fields not in form
+            const current = window.currentConfigSet?.config || {};
+
+            const displayConfig = {
+                teams: {
+                    ...current.teams,
+                    preferred: getArrayValues('preferredTeamsList'),
+                    divisions: getArrayValues('divisionsList')
+                },
+                display: {
+                    ...current.display,
+                    brightness: parseInt(form.querySelector('[name="display.brightness"]').value),
+                    scroll_speed: parseInt(form.querySelector('[name="display.scroll_speed"]').value),
+                    full_names: form.querySelector('[name="display.full_names"]').checked,
+                    time_format: form.querySelector('[name="display.time_format"]').value
+                },
+                rotation: {
+                    ...current.rotation,
+                    enabled: form.querySelector('[name="rotation.enabled"]').checked,
+                    live_rate: parseInt(form.querySelector('[name="rotation.live_rate"]').value),
+                    pregame_rate: parseInt(form.querySelector('[name="rotation.pregame_rate"]').value),
+                    only_preferred: form.querySelector('[name="rotation.only_preferred"]').checked
+                },
+                hardware: current.hardware || {},
+                weather: current.weather || {},
+                news: current.news || {}
+            };
+
+            // Wrap in ConfigurationSet structure
+            const payload = window.currentConfigSet || {};
+            payload.config = displayConfig;
+
+            try {
+                const response = await fetch('/api/config', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) throw new Error('Save failed');
+
+                showStatus('Configuration saved successfully!', 'success');
+            } catch (err) {
+                showStatus('Failed to save configuration: ' + err.message, 'error');
+            }
+        });
+
+        function showStatus(msg, type) {
+            const el = document.getElementById('statusMsg');
+            el.textContent = msg;
+            el.className = 'status-msg ' + type;
+            el.style.display = 'block';
+            setTimeout(() => el.style.display = 'none', 3000);
+        }
+
+        // Initial load
+        loadConfig();
+    </script>
+</body>
+
+</html>

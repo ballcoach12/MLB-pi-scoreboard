@@ -2,7 +2,14 @@ package assets
 
 import _ "embed"
 
-// EmulatorHTML contains the embedded LED matrix emulator HTML interface
-//
 //go:embed emulator.html
-var EmulatorHTML []byte
+var emulatorHTML string
+
+// EmulatorHTML contains the HTML for the LED matrix emulator
+var EmulatorHTML = []byte(emulatorHTML)
+
+//go:embed config.html
+var configHTML string
+
+// ConfigHTML contains the HTML for the configuration page
+var ConfigHTML = []byte(configHTML)
